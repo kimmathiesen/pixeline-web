@@ -39,3 +39,15 @@ jobs:
           tags: |
             ${{ steps.img.outputs.name }}:latest
             ${{ steps.img.outputs.name }}:${{ github.sha }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: wine
+          platforms: linux/amd64
+          push: true
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.title=pixeline-wine
+          tags: |
+            ${{ steps.img.outputs.name }}-wine:latest
+            ${{ steps.img.outputs.name }}-wine:${{ github.sha }}

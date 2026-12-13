@@ -70,6 +70,19 @@ Når der er pushet til `main`, og GitHub Actions har bygget færdigt, viser Dock
 - **Nyt spil:** læg ISO'en i ISO-mappen og genstart containeren.
 - **Gør et spil klar igen:** slet dets mappe under `/mnt/user/appdata/pixeline/` og genstart.
 
+## Wine-udgaven (pixeline-wine)
+
+En anden container, der kører spillene med de originale Windows-programmer under Wine og
+streamer billede og lyd til browseren med Selkies. Den kræver ingen rettelser pr. spil.
+
+- **Opret:** som ovenfor, men med template-URL'en
+  `https://raw.githubusercontent.com/kimmathiesen/pixeline-web/main/unraid/pixeline-wine.xml`.
+- **Spil:** åbn `https://192.168.68.58:3091` og godkend certifikatet én gang. Lyden kræver https.
+  Første start pakker alle ISO'er ud til `/mnt/user/appdata/pixeline-wine/games`, hvilket tager et par minutter.
+- **Tilbage til menuen:** brug spillets egen "Slut"-knap. Ellers kan du lukke siden og åbne den igen,
+  for så lukkes spillet.
+- **Kendt fejl:** *I det Vilde Westen* stopper med "Not enough memory available" under Wine.
+
 ## Indhold
 
 | Fil | Hvad |
@@ -77,6 +90,7 @@ Når der er pushet til `main`, og GitHub Actions har bygget færdigt, viser Dock
 | `server.py` | Webserver: spilliste, afspillerside og spilfiler (tåler forkerte store/små bogstaver i stierne) |
 | `prepare.py` | Klargør en ISO: pakker ud, trækker startfilmen ud af .exe, retter Lingo-navne, små bogstaver |
 | `player/` | Den rettede DirPlayer. `dirplayer-pixeline.patch` viser ændringerne i forhold til v0.8.1 |
-| `unraid/` | Unraid-template og ikon |
+| `wine/` | Wine-udgaven: Dockerfile og spilmenuen (`root/opt/pixeline/launcher.py`) |
+| `unraid/` | Unraid-templates og ikon |
 | `.github/workflows/build.yml` | Bygger og publicerer imaget til ghcr.io |
 | `.gitea/workflows/build.yml` | Samme til en Gitea med Actions-runner (bruges ikke lige nu) |

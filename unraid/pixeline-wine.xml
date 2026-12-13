@@ -1,0 +1,30 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>pixeline-wine</Name>
+  <Repository>ghcr.io/kimmathiesen/pixeline-wine:latest</Repository>
+  <Registry>https://github.com/kimmathiesen/pixeline-web/pkgs/container/pixeline-wine</Registry>
+  <Network>bridge</Network>
+  <MyIP/>
+  <Shell>bash</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/kimmathiesen/pixeline-web/issues</Support>
+  <Project>https://github.com/kimmathiesen/pixeline-web</Project>
+  <Overview>De gamle danske Pixeline-spil kørt med de originale Windows-programmer under Wine og streamet til browseren, også på iPad. Læg dine egne ISO-filer i ISO-mappen; spillene pakkes ud første gang. Åbn https-adressen og godkend certifikatet én gang.</Overview>
+  <Category>GameServers: MediaServer:Other</Category>
+  <WebUI>https://[IP]:[PORT:3001]/</WebUI>
+  <TemplateURL>https://raw.githubusercontent.com/kimmathiesen/pixeline-web/main/unraid/pixeline-wine.xml</TemplateURL>
+  <Icon>https://raw.githubusercontent.com/kimmathiesen/pixeline-web/main/unraid/icon.png</Icon>
+  <ExtraParams>--shm-size=1g</ExtraParams>
+  <PostArgs/>
+  <CPUset/>
+  <DonateText/>
+  <DonateLink/>
+  <Requires>ISO-filer af Pixeline-spillene (dine egne).</Requires>
+  <Config Name="WebUI" Target="3001" Default="3091" Mode="tcp" Description="HTTPS-port til spillene" Type="Port" Display="always" Required="true" Mask="false">3091</Config>
+  <Config Name="ISO-mappe" Target="/isos" Default="/mnt/user/isos/pixeline" Mode="ro" Description="Mappe med dine Pixeline ISO-filer (læses kun)" Type="Path" Display="always" Required="true" Mask="false">/mnt/user/isos/pixeline</Config>
+  <Config Name="Data" Target="/config" Default="/mnt/user/appdata/pixeline-wine" Mode="rw" Description="Udpakkede spil, Wine og gemte spil" Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/pixeline-wine</Config>
+  <Config Name="PUID" Target="PUID" Default="99" Mode="" Description="Bruger-id" Type="Variable" Display="advanced" Required="true" Mask="false">99</Config>
+  <Config Name="PGID" Target="PGID" Default="100" Mode="" Description="Gruppe-id" Type="Variable" Display="advanced" Required="true" Mask="false">100</Config>
+  <Config Name="TZ" Target="TZ" Default="Europe/Copenhagen" Mode="" Description="Tidszone" Type="Variable" Display="advanced" Required="false" Mask="false">Europe/Copenhagen</Config>
+  <Config Name="Adgangskode" Target="PASSWORD" Default="" Mode="" Description="Valgfri adgangskode (brugernavn abc). Tom = ingen login." Type="Variable" Display="advanced" Required="false" Mask="true"></Config>
+</Container>

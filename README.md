@@ -73,7 +73,9 @@ Når der er pushet til `main`, og GitHub Actions har bygget færdigt, viser Dock
 ## Wine-udgaven (pixeline-wine)
 
 En anden container, der kører spillene med de originale Windows-programmer under Wine og
-streamer billede og lyd til browseren med Selkies. Den kræver ingen rettelser pr. spil.
+streamer billede og lyd til browseren med Selkies. De fleste spil kræver ingen rettelser. Spil med
+særlige behov står i `SPECIAL` i `launcher.py`, og spil der endnu ikke virker, står i `HIDDEN`
+(se [TODO.md](TODO.md)).
 
 - **Opret:** som ovenfor, men med template-URL'en
   `https://raw.githubusercontent.com/kimmathiesen/pixeline-web/main/unraid/pixeline-wine.xml`.
@@ -81,7 +83,9 @@ streamer billede og lyd til browseren med Selkies. Den kræver ingen rettelser p
   Første start pakker alle ISO'er ud til `/mnt/user/appdata/pixeline-wine/games`, hvilket tager et par minutter.
 - **Tilbage til menuen:** brug spillets egen "Slut"-knap. Ellers kan du lukke siden og åbne den igen,
   for så lukkes spillet.
-- **Kendt fejl:** *I det Vilde Westen* stopper med "Not enough memory available" under Wine.
+- **Skumlesens hævn** skal installeres første gang, du trykker på den. Klik igennem installationen
+  og fjern fluebenet ved DirectX 6.1. Når installationen er færdig, starter spillet af sig selv.
+- **Kendt fejl:** *I det Vilde Westen* starter ikke under Wine (se TODO.md).
 
 ## Indhold
 

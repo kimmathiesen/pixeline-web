@@ -10,6 +10,20 @@ SIZE = os.environ.get('GAME_SIZE', '800x600')
 WINE_ENV = dict(os.environ, WINEPREFIX='/config/.wine', WINEDEBUG='-all',
                 WINEDLLOVERRIDES='mscoree,mshtml=')
 RED, YELLOW = '#c8102e', '#ffd800'
+DRIVE_C = '/config/.wine/drive_c'
+
+# Games that need more than "start the first exe on the disc", keyed by slug. The disc is then
+# also shown to Wine as CD-ROM drive D: (folder plus ISO, so the volume label is right).
+#   exe     installed game, as a path under C:  (missing -> run `setup` from D: first)
+#   win98   exe names that must be told they run on Windows 98
+#   depth   colour depth of the game's Xephyr screen (default 16)
+SPECIAL = {
+    'skumlesens-haevn': dict(
+        exe='Program Files (x86)/IVANOFF Interactive/Skumlesens hævn/mm3run.exe',
+        setup='SETUP.EXE', win98=['SETUP.EXE', '_INS5576._MP'], depth=24),
+}
+# Discs that do not run under Wine yet (see TODO.md); kept out of the menu.
+HIDDEN = {'thomas-og-tim', 'thomas-og-tim-2', 'magnus-myggen-leg-og-laer'}
 
 
 def slugify(s):
@@ -32,13 +46,25 @@ def find_exe(folder):
     return None
 
 
+def wine_reg(*args):
+    subprocess.run(['wine', 'reg', 'add', *args, '/f'], env=WINE_ENV,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def link(target, name):
+    path = os.path.join('/config/.wine/dosdevices', name)
+    if os.path.islink(path) or os.path.exists(path):
+        os.remove(path)
+    os.symlink(target, path)
+
+
 def game_running(name):
     """True while the game process runs: Wine shows its Windows exe name as argv[0]. (Wine's
     explorer.exe keeps the name among its own arguments, so match argv[0] only.)"""
     for pid in os.listdir('/proc'):
         try:
             with open(f'/proc/{pid}/cmdline', 'rb') as f:
-                if f.read().split(b'\0')[0].endswith(name.encode()):
+                if f.read().split(b'\0')[0].lower().endswith(name.lower().encode()):
                     return True
         except (OSError, ValueError):
             pass
@@ -65,6 +91,12 @@ class Launcher:
             self.say('Gør Wine klar …')
             subprocess.run(['wineboot', '-i'], env=dict(WINE_ENV, DISPLAY=':1'),
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if SPECIAL:
+            wine_reg(r'HKLM\Software\Wine\Drives', '/v', 'd:', '/d', 'cdrom', '/reg:64')
+            for cfg in SPECIAL.values():
+                for name in cfg.get('win98', []):
+                    wine_reg(r'HKCU\Software\Wine\AppDefaults' + '\\' + name, '/v', 'Version', '/d', 'win98')
+            subprocess.run(['wineserver', '-w'], env=WINE_ENV)
         games = []
         isos = sorted(f for f in os.listdir(ISO_DIR) if f.lower().endswith('.iso')) if os.path.isdir(ISO_DIR) else []
         for i, iso in enumerate(isos):
@@ -74,9 +106,14 @@ class Launcher:
                 subprocess.run(['7z', 'x', '-y', '-o' + dest, os.path.join(ISO_DIR, iso)],
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 open(dest + '.done', 'w').close()
-            exe = find_exe(dest)
-            if exe:
-                games.append((title_of(iso), exe))
+            slug = os.path.basename(dest)
+            if slug in HIDDEN:
+                continue
+            cfg = SPECIAL.get(slug)
+            if cfg:
+                games.append((title_of(iso), dict(cfg, disc=dest, iso=os.path.join(ISO_DIR, iso))))
+            elif (exe := find_exe(dest)):
+                games.append((title_of(iso), dict(exe=exe)))
         self.root.after(0, self.show, games)
 
     def say(self, text):
@@ -84,22 +121,23 @@ class Launcher:
 
     def show(self, games):
         self.status.config(text='' if games else f'Ingen spil fundet. Læg ISO-filerne i mappen der er koblet til {ISO_DIR}.')
-        for i, (title, exe) in enumerate(sorted(games)):
+        for i, (title, game) in enumerate(sorted(games, key=lambda g: g[0])):
             b = tk.Button(self.grid, text=title, bg=RED, fg=YELLOW, activebackground='#e0283f',
                           activeforeground=YELLOW, font=('Liberation Sans', 18, 'bold'), relief='flat',
-                          wraplength=340, command=lambda e=exe: self.play(e))
+                          wraplength=340, command=lambda g=game: self.play(g))
             b.grid(row=i // 2, column=i % 2, sticky='nsew', padx=6, pady=6)
         for c in range(2):
             self.grid.columnconfigure(c, weight=1)
         for r in range((len(games) + 1) // 2):
             self.grid.rowconfigure(r, weight=1)
 
-    def play(self, exe):
+    def play(self, game):
         self.root.withdraw()
-        threading.Thread(target=self.run_game, args=(exe,), daemon=True).start()
+        threading.Thread(target=self.run_game, args=(game,), daemon=True).start()
 
-    def run_game(self, exe):
-        xephyr = subprocess.Popen(['Xephyr', ':2', '-screen', SIZE + 'x16', '-fullscreen',
+    def run_game(self, game):
+        depth = str(game.get('depth', 16))
+        xephyr = subprocess.Popen(['Xephyr', ':2', '-screen', SIZE + 'x' + depth, '-fullscreen',
                                    '-no-host-grab', '-nolisten', 'tcp', '-title', 'Pixeline'],
                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         for _ in range(50):
@@ -107,23 +145,40 @@ class Launcher:
                 break
             time.sleep(0.1)
         env = dict(WINE_ENV, DISPLAY=':2')
-        name = os.path.basename(exe)
-        subprocess.Popen(['wine', 'explorer', '/desktop=pixeline,' + SIZE, name],
-                         cwd=os.path.dirname(exe), env=env,
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        # Wine's desktop window outlives the game, so wait for the game process itself
-        started = time.time()
-        seen = False
-        while True:
-            running = game_running(name)
-            seen = seen or running
-            if (seen and not running) or (not seen and time.time() - started > 120):
-                break
-            time.sleep(1)
+        exe = game['exe']
+        if 'disc' in game:
+            link(game['disc'], 'd:')
+            link(game['iso'], 'd::')
+            exe = os.path.join(DRIVE_C, exe)
+            if not os.path.exists(exe) and game.get('setup'):
+                # First time: the original installer, clicked through by the player
+                self.start(env, game['setup'], game['disc'])
+                self.wait_for([game['setup']] + game.get('win98', []))
+        if os.path.exists(exe):
+            self.start(env, os.path.basename(exe), os.path.dirname(exe))
+            self.wait_for([os.path.basename(exe)])
         subprocess.run(['wineserver', '-k'], env=env)
         xephyr.terminate()
         xephyr.wait()
         self.root.after(0, self.root.deiconify)
+
+    @staticmethod
+    def start(env, name, cwd):
+        subprocess.Popen(['wine', 'explorer', '/desktop=pixeline,' + SIZE, name], cwd=cwd, env=env,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    @staticmethod
+    def wait_for(names):
+        """Wine's desktop window outlives the program, so wait for the program processes
+        themselves: until one has been seen and none is left for 5 s, or none showed up in 120 s."""
+        started, seen, gone = time.time(), False, 0
+        while True:
+            running = any(game_running(n) for n in names)
+            seen = seen or running
+            gone = 0 if running else gone + 1
+            if (seen and gone >= 5) or (not seen and time.time() - started > 120):
+                return
+            time.sleep(1)
 
 
 if __name__ == '__main__':

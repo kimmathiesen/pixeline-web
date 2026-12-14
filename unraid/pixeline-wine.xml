@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <Container version="2">
   <Name>pixeline-wine</Name>
-  <Repository>ghcr.io/kimmathiesen/pixeline-wine:latest</Repository>
+  <Repository>ghcr.io/kimmathiesen/pixeline-web-wine:latest</Repository>
   <Registry>https://github.com/kimmathiesen/pixeline-web/pkgs/container/pixeline-wine</Registry>
   <Network>bridge</Network>
   <MyIP/>

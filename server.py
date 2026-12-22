@@ -60,6 +60,8 @@ def games():
 
 def resolve_game_file(slug, rel, castpath=None):
     root = os.path.realpath(os.path.join(DATA_DIR, slug))
+    if os.path.dirname(root) != os.path.realpath(DATA_DIR):  # e.g. slug '..'
+        return None
     rel = rel.lower().replace('\\', '/')
     candidates = [rel]
     if castpath:

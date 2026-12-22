@@ -54,6 +54,18 @@ def title_of(iso):
     return re.sub(r'^Pixeline\s*-\s*', 'Pixeline: ', t)
 
 
+def unpack(iso, dest):
+    """Unpack a disc; True if all of it came out. 7z also reports an error for a disc with odd
+    headers that unpacks fine (Magnus og Myggen - Leg og lær), so then compare the amount of data."""
+    if subprocess.run(['7z', 'x', '-y', '-o' + dest, iso],
+                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode <= 1:
+        return True
+    listing = subprocess.run(['7z', 'l', '-slt', iso], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL).stdout
+    listed = sum(int(n) for n in re.findall(rb'^Size = (\d+)', listing, re.M))
+    found = sum(os.path.getsize(os.path.join(d, f)) for d, _, files in os.walk(dest) for f in files)
+    return 0 < listed <= found
+
+
 def find_exe(folder):
     for d, _, files in sorted(os.walk(folder)):
         if d.count(os.sep) - folder.count(os.sep) > 1:
@@ -123,8 +135,9 @@ class Launcher:
             dest = os.path.join(GAMES, slugify(os.path.splitext(iso)[0]))
             if not os.path.exists(dest + '.done'):
                 self.say(f'Pakker spil ud ({i + 1}/{len(isos)}): {title_of(iso)} …')
-                subprocess.run(['7z', 'x', '-y', '-o' + dest, os.path.join(ISO_DIR, iso)],
-                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                if not unpack(os.path.join(ISO_DIR, iso), dest):  # disk full, bad ISO: retry next start
+                    print(f'{iso}: kunne ikke pakkes helt ud', flush=True)
+                    continue
                 open(dest + '.done', 'w').close()
             slug = os.path.basename(dest)
             if slug in HIDDEN:

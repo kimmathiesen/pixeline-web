@@ -90,16 +90,22 @@ særlige behov står i `SPECIAL` i `launcher.py`, og spil der endnu ikke virker,
 - **Spil:** åbn `https://192.168.68.58:3091` og godkend certifikatet én gang. Lyden kræver https.
   Første start pakker alle ISO'er ud til `/mnt/user/data/cdskuffen/spil`, hvilket tager et par minutter.
 - **Mapper:** ISO-filerne ligger i `/mnt/user/data/cdskuffen/iso` og de udpakkede spil i `/mnt/user/data/cdskuffen/spil`.
-  Kun Wine, gemte spil, billeder og certifikat ligger i `/mnt/user/appdata/pixeline-wine`. Enkelte spil gemmer dog
-  i deres egen mappe under `spil`, så tag backup af begge.
-  Mappen og imaget (`pixeline-web-wine`) har beholdt deres gamle navne.
-- **Tilbage til menuen:** brug spillets egen "Slut"-knap. Ellers kan du lukke siden og åbne den igen,
-  for så lukkes spillet
-  (undtagen Mulle Meck).
+  Wine, installerede og gemte spil, billeder og certifikat ligger i `/mnt/user/appdata/pixeline-wine`. Enkelte spil
+  gemmer dog i deres egen mappe under `spil`, så tag backup af begge. Appdata-mappen og imaget
+  (`pixeline-web-wine`) har beholdt deres gamle navne.
+- **Som app på iPad:** åbn siden i Safari, tryk på dele-knappen, og vælg **Føj til hjemmeskærm**. Så får den eget
+  ikon og åbner i fuld skærm. Hold iPad'en på langs. Spil i 640×480 forstørres, så de fylder hele skærmen.
+- **Nye spil:** læg diskens fil i ISO-mappen, og genstart containeren. `.iso`, `.bin`, `.img` og `.mdf` kan bruges,
+  og filnavnet bliver titlen. Skriv helst `Serie - Titel.iso`: når der er flere end 12 spil, viser menuen en flise
+  pr. serie. Ligger spillet i en InstallShield-installation, kører den af sig selv ved første tryk. Vent bare.
+- **Tilbage til menuen:** brug helst spillets egen "Slut"-knap, for nogle spil gemmer kun der. Ellers tryk på knappen
+  ☰ øverst til højre og **Menu**.
+- **Pause:** låses iPad'en, eller lukkes siden, venter spillet i 10 minutter og fortsætter, hvor man slap. Derefter
+  lukkes det. Tiden kan ændres med variablen `LEAVE_SECONDS`. Mulle Meck og Mik Mekanik bliver ved med at køre.
 - **Billeder i menuen:** ligger i `/mnt/user/appdata/pixeline-wine/covers` som `<spil>.png` eller `.jpg`, hvor
-  navnet er det samme som spillets mappe under `games`. Et spil uden billede får selv et skærmbillede,
+  navnet er det samme som spillets mappe under `spil`. Et spil uden billede får selv et skærmbillede,
   første gang det spilles. Billederne er spillenes egen grafik og følger derfor ikke med imaget.
-- **Tastatur:** på touchskærme åbner den lille knap øverst til højre skærmtastaturet.
+- **Tastatur:** på touchskærme åbner ☰ og **Tastatur** skærmtastaturet.
 - **Skumlesens hævn** skal installeres første gang, du trykker på den. Klik igennem installationen
   og fjern fluebenet ved DirectX 6.1. Når installationen er færdig, starter spillet af sig selv.
 - **Byg bil med Mulle Meck:** tryk OK til beskeden om 256 farver. Skriv et navn og tryk Retur.
@@ -127,7 +133,7 @@ særlige behov står i `SPECIAL` i `launcher.py`, og spil der endnu ikke virker,
 | `server.py` | Webserver: spilliste, afspillerside og spilfiler (tåler forkerte store/små bogstaver i stierne) |
 | `prepare.py` | Klargør en ISO: pakker ud, trækker startfilmen ud af .exe, retter Lingo-navne, små bogstaver |
 | `player/` | Den rettede DirPlayer. `dirplayer-pixeline.patch` viser ændringerne i forhold til v0.8.1 |
-| `wine/` | CD-skuffen: Dockerfile og spilmenuen (`launcher.py`, `covers.py` og `installers.py` i `root/opt/pixeline/`) |
+| `wine/` | CD-skuffen: Dockerfile og spilmenuen (`launcher.py` med flere i `root/opt/pixeline/`) |
 | `unraid/` | Unraid-templates og ikon |
 | `.github/workflows/build.yml` | Bygger og publicerer imaget til ghcr.io |
 | `.gitea/workflows/build.yml` | Samme til en Gitea med Actions-runner (bruges ikke lige nu) |

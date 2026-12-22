@@ -18,7 +18,10 @@
     #cd-ask .row { display: flex; gap: 12px; justify-content: flex-end; }
     #cd-ask .no { background: #ddd3b5; color: #222; }
     #cd-ask .yes { background: #c8102e; }
-    html, body { overscroll-behavior: none; -webkit-touch-callout: none; }`;
+    /* only the middle 640x480 of the 800x600 screen, enlarged; the rest is cut off */
+    .cd-zoom #videoStream, .cd-zoom #videoCanvas, .cd-zoom #overlayInput {
+      transform: scale(1.25); clip-path: inset(10%); }
+    html, body { overflow: hidden; overscroll-behavior: none; -webkit-touch-callout: none; }`;
   document.head.append(Object.assign(document.createElement('style'), { textContent: css }));
 
   const button = (text, label, action, name = 'item') => {
@@ -69,6 +72,24 @@
   if (navigator.maxTouchPoints > 0) bar.append(button('Tastatur', 'Vis tastatur', keyboard));
   document.body.append(bar);
   document.addEventListener('pointerdown', e => bar.contains(e.target) || close(), true);
+
+  // The launcher notes here how large the game's picture is, see screen.py.
+  setInterval(async () => {
+    if (document.hidden) return;
+    try {
+      const size = await (await fetch('cd-screen.txt', { cache: 'no-store' })).text();
+      document.documentElement.classList.toggle('cd-zoom', size.trim() === '640x480');
+    } catch { /* offline for a moment */ }
+  }, 1000);
+
+  // Selkies sends nothing when a finger lands and the whole click when it lifts. Some games ignore a
+  // press on a button they have not seen the pointer on yet, so the pointer goes there at once.
+  document.addEventListener('touchstart', e => {
+    const game = document.getElementById('overlayInput'), t = e.touches[0];
+    if (e.target !== game || e.touches.length !== 1) return;
+    game.dispatchEvent(new MouseEvent('mousemove', { clientX: t.clientX, clientY: t.clientY,
+      screenX: t.screenX, screenY: t.screenY, bubbles: true, cancelable: true }));
+  }, { capture: true, passive: true });
 
   // Keep the tablet awake while playing; the lock is lost whenever the app is left.
   let lock = null;

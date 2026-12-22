@@ -1,10 +1,12 @@
 """Makes a game fill the tablet. Most of the games draw 640x480 in the middle of an 800x600 screen
-with a plain border around it. Watch that border; while it is empty, the stream shows only the
-middle, and the browser scales that up."""
-import ctypes, os, subprocess, time
+with a plain border around it. Watch that border; while it is empty, tell the page (web/app.js) to
+show only the middle, enlarged. Making the stream itself smaller does not work: Selkies does not
+make it larger again before the player reconnects."""
+import ctypes, time
 
 FULL, SMALL = (800, 600), (640, 480)
-SELKIES = '/opt/selkies/bin/selkies'
+# read by the page once a second
+NOTE = '/usr/share/selkies/web/cd-screen.txt'
 
 x11 = ctypes.CDLL('libX11.so.6')
 x11.XOpenDisplay.restype = ctypes.c_void_p
@@ -25,9 +27,13 @@ x11.XGetImage.restype = ctypes.POINTER(XImage)
 x11.XFree.argtypes = [ctypes.c_void_p]
 
 
-def resize(size):
-    subprocess.run([SELKIES, 'resize', '%dx%d' % size], env=dict(os.environ, DISPLAY=':1'),
-                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+def show(size):
+    """Tell the page how much of the middle of the screen to show."""
+    try:
+        with open(NOTE, 'w') as f:
+            f.write('%dx%d' % size)
+    except OSError as e:
+        print('skærmstørrelse:', e, flush=True)
 
 
 class Border:
@@ -44,8 +50,9 @@ class Border:
         x11.XFree(image)
         return {data[n:n + step] for n in range(0, len(data), step)}
 
-    def empty(self):
-        """True if the border is one colour and the middle is not just that same colour."""
+    def empty(self, small):
+        """True if the border is one colour and the middle is not just that same colour. For a game
+        already known to be small the border is enough: a dark scene may be dark up to its edge."""
         (w, h), (sw, sh) = FULL, SMALL
         dx, dy = (w - sw) // 2, (h - sh) // 2
         ox, oy = dx - 4, dy - 4  # some games have a thin line around their picture
@@ -54,6 +61,8 @@ class Border:
             border |= self.pixels(*part)
             if len(border) > 1:
                 return False
+        if small:
+            return True
         # its outermost lines tell a game that fills 640x480 from a small box on an empty screen
         edge = self.pixels(dx, dy + 40, 8, sh - 80), self.pixels(w - dx - 8, dy + 40, 8, sh - 80)
         return all(len(e - border) > 0 for e in edge)
@@ -62,20 +71,18 @@ class Border:
         x11.XCloseDisplay(self.display)
 
 
-def watch(running, current, show):
-    """Until running() is false: call show(size) whenever the game's picture changes size.
-    current() is the size the stream has now: Selkies sets it back when a player reconnects."""
-    border, wanted, seen = Border(), FULL, 0
+def watch(running):
+    """Until running() is false: keep the page informed of the size of the game's picture."""
+    border, shown, seen = Border(), FULL, 0
     if not border.display:
         return
     while running():
         time.sleep(0.5)
-        size = SMALL if border.empty() else FULL
-        seen = seen + 1 if size != wanted else 0
+        size = SMALL if border.empty(shown == SMALL) else FULL
+        seen = seen + 1 if size != shown else 0
         # go back at once when something is drawn in the border; go in only when it stays empty
         if seen >= (1 if size == FULL else 4):
-            wanted, seen = size, 0
-        if current() != wanted:
-            show(wanted)
-            time.sleep(1)
+            show(size)
+            shown, seen = size, 0
     border.close()
+    show(FULL)

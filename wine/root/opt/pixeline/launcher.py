@@ -34,7 +34,8 @@ QUIT_KEY = 'F20'  # the page's Menu button sends it, see web/app.js
 #   keep    leave the game running when the page is closed: it only saves from its own quit
 #           button, and that button works
 #   size    the game's own screen size, shown in the middle (default 800x600)
-#   pointer True if the game adds up mouse movements itself, see pointer.py
+#   pointer True if the game adds up mouse movements itself, see pointer.py. Games from an
+#           InstallShield disc get only its nudge: Magnus og Myggen - Talbutikken needs it
 #   capped  True if the game must be held at 60 pictures a second, see framecap.c
 #   depth   colour depth of the game's Xephyr screen (default 16)
 SPECIAL = {
@@ -99,7 +100,7 @@ def series_of(title):
 
 def short(title, series):
     """A game's title without the name of the series it is shown under."""
-    rest = re.sub('^' + re.escape(series) + r'\s*[-:]?\s*', '', title, flags=re.I)
+    rest = re.sub('^' + re.escape(series) + r'\b\s*[-:]?\s*(og )?', '', title, flags=re.I)
     return rest[:1].upper() + rest[1:] if rest else title
 
 
@@ -193,6 +194,7 @@ class Launcher:
                                               width=600, justify='center', font=('Liberation Sans', 16))
         self.games, self.page, self.busy, self.cover, self.playing = [], 0, False, None, False
         self.series = None  # the one that is open
+        self.fitting, self.quit = None, threading.Event()
         threading.Thread(target=self.prepare, daemon=True).start()
         threading.Thread(target=self.watch_quit_key, daemon=True).start()
 
@@ -266,6 +268,7 @@ class Launcher:
             code = x11.XKeysymToKeycode(fresh, keysym) & 0xff
             x11.XCloseDisplay(fresh)
             if code and keys.raw[code // 8] >> code % 8 & 1:
+                self.quit.set()
                 subprocess.run(['wineserver', '-k'], env=WINE_ENV)
                 time.sleep(2)
 
@@ -361,24 +364,13 @@ class Launcher:
         ready.wait()
         return made[0]
 
-    def fit(self, size):
-        """Keep the stream at the size of the game's picture while it runs."""
+    def fit(self):
+        """Let the game's picture fill the page while it runs."""
         self.playing = True
-        now = lambda: (self.root.winfo_width(), self.root.winfo_height())
-        fixed = tuple(int(n) for n in size.split('x'))
-
-        def run():
-            if fixed == screen.FULL:
-                screen.watch(lambda: self.playing, now, screen.resize)
-            while self.playing:
-                if now() != fixed:
-                    screen.resize(fixed)
-                time.sleep(1)
-        threading.Thread(target=run, daemon=True).start()
+        self.fitting = threading.Thread(target=screen.watch, args=(lambda: self.playing,), daemon=True)
+        self.fitting.start()
 
     def back(self):
-        if (self.root.winfo_width(), self.root.winfo_height()) != self.size:
-            screen.resize(self.size)
         if self.cover:
             self.cover.destroy()
             self.cover = None
@@ -387,6 +379,7 @@ class Launcher:
         self.root.deiconify()
 
     def run_game(self, game):
+        self.quit.clear()
         if game.get('keep'):
             open(KEEP_FLAG, 'w').close()
         elif os.path.exists(KEEP_FLAG):
@@ -433,12 +426,14 @@ class Launcher:
                 self.wait_for([game['setup']] + game.get('win98', []))
         if os.path.exists(exe):
             self.start(env, os.path.basename(exe), os.path.dirname(exe), size)
-            if game.get('pointer'):
-                subprocess.Popen(['python3', '/opt/pixeline/pointer.py'], env=env, stderr=subprocess.DEVNULL)
-            self.fit(size)
+            if game.get('pointer') or 'cab' in game:
+                subprocess.Popen(['python3', '/opt/pixeline/pointer.py', *([] if game.get('pointer') else ['nudge'])], env=env, stderr=subprocess.DEVNULL)
+            self.fit()
             self.wait_for([os.path.basename(exe)], None if covers.picture_file(game['slug']) else game['slug'])
         subprocess.run(['wineserver', '-k'], env=env)
         self.playing = False
+        if self.fitting:
+            self.fitting.join()
         xephyr.terminate()
         xephyr.wait()
         self.root.after(0, self.back)
@@ -508,16 +503,16 @@ class Launcher:
         subprocess.Popen(['wine', 'explorer', '/desktop=pixeline,' + size, name], cwd=cwd, env=env,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
-    @staticmethod
-    def wait_for(names, slug=None):
+    def wait_for(self, names, slug=None):
         """Wine's desktop window outlives the program, so wait for the program processes
-        themselves: until one has been seen and none is left for 5 s, or none showed up in 120 s. With `slug`, take that game's cover picture meanwhile."""
+        themselves: until one has been seen and none is left for 5 s (or none at all once the player
+        has asked to leave), or none showed up in 120 s. With `slug`, take that game's cover picture meanwhile."""
         started, seen, gone, tick, best = time.time(), False, 0, 0, 0
         while True:
             running = any(game_running(n) for n in names)
             seen = seen or running
             gone = 0 if running else gone + 1
-            if (seen and gone >= 5) or (not seen and time.time() - started > 120):
+            if (seen and gone >= (1 if self.quit.is_set() else 5)) or (not seen and time.time() - started > 120):
                 return
             tick += 1
             if slug and running and tick % 15 == 0 and tick <= 300:

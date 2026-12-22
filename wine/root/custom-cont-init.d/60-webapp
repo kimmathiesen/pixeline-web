@@ -12,4 +12,7 @@ cat > "$WEB/manifest.json" <<J
  "icons": [{"src": "icon.png", "type": "image/png", "sizes": "180x180"},
            {"src": "icon-512.png", "type": "image/png", "sizes": "512x512", "purpose": "any maskable"}]}
 J
+# How large the game's picture is, written by screen.py and read by app.js
+echo 800x600 > "$WEB/cd-screen.txt"
+chown abc "$WEB/cd-screen.txt"
 exit 0

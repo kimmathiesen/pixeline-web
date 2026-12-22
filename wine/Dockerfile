@@ -17,6 +17,7 @@ RUN dpkg --add-architecture i386 \
       libgl1 libgl1-mesa-dri libgl1:i386 libgl1-mesa-dri:i386 \
  && rm -rf /var/lib/apt/lists/*
 
+# selkies-core.js: a tap is a click of 10 ms, which Magnus og Myggen's games do not notice; 130 ms works
 COPY root/ /
 COPY --from=framecap /framecap.so /opt/pixeline/
 RUN chmod +x /defaults/autostart /opt/pixeline/on-* /custom-cont-init.d/* \
@@ -25,7 +26,9 @@ RUN chmod +x /defaults/autostart /opt/pixeline/on-* /custom-cont-init.d/* \
  && sed -i -e 's#</body>#<script src="app.js"></script></body>#' -e 's#<html lang="en">#<html lang="da">#' \
       -e 's#<title>Selkies</title>#<title>CD-skuffen</title><meta name="apple-mobile-web-app-title" content="CD-skuffen">#' \
       -e 's#content="black-translucent"#content="black"#' index.html \
- && grep -q 'app.js.*' index.html && grep -q '<title>CD-skuffen' index.html
+ && grep -q 'app.js.*' index.html && grep -q '<title>CD-skuffen' index.html \
+ && sed -i 's/\(this\.buttonMask&=-2,this\._sendMouseState()},\)10)/\1130)/' selkies-core.js \
+ && grep -q '_sendMouseState()},130)' selkies-core.js
 
 # Kiosk: a fixed 800x600 screen with no Selkies controls, terminal or window menus. Closing
 # the page ends most games after a while, so the next visit starts at the game picker (see

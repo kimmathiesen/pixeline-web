@@ -3,8 +3,10 @@
 Such a game misses movements while it loads, and from then on its pointer is off. It does stop at
 the edge of the screen, though: a push into the top left corner and back puts it right. This does
 that whenever the pointer has been still for a moment. The game also notices a button only when the
-pointer moves, so every press and release gets a nudge. Runs until its display (DISPLAY) closes."""
-import ctypes, time
+pointer moves, so every press and release gets a nudge. With the argument `nudge` it does only that,
+for games that follow the pointer properly but ignore a tap where it already was. Runs until its
+display (DISPLAY) closes."""
+import ctypes, sys, time
 
 x11 = ctypes.CDLL('libX11.so.6')
 x11.XOpenDisplay.restype = ctypes.c_void_p
@@ -16,7 +18,8 @@ x11.XSync.argtypes = [ctypes.c_void_p, ctypes.c_int]
 display = x11.XOpenDisplay(None)
 root = x11.XDefaultRootWindow(display)
 BUTTONS = 0x1f00
-STILL = (0.7, 2, 4, 7, 11)  # seconds without movement; the later ones are for slow scene changes
+# seconds without movement; the later ones are for slow scene changes
+STILL = () if 'nudge' in sys.argv else (0.7, 2, 4, 7, 11)
 
 
 def state():
@@ -42,11 +45,18 @@ def nudge(x, y):
         warp(x, y)
 
 
-last, since, step = (0, 0, 0), time.time(), 0
+last, since, step, landed = (0, 0, 0), time.time(), 0, True
 while True:
     now = state()
     if now[2] != last[2]:
         nudge(*now[:2])
+        landed = True
+    elif now[:2] != last[:2]:
+        landed = False
+    elif not landed:  # it has just come to rest: let the game see what it is on before the press
+        landed = True
+        if not STILL:
+            nudge(*now[:2])
     if now != last or now[2]:
         last, since, step = now, time.time(), 0
     elif step < len(STILL) and time.time() - since >= STILL[step]:

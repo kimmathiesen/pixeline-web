@@ -61,6 +61,10 @@ SPECIAL = {
         exe='Levende/Mullefly/Fly.exe', keep=True, size='640x480', pointer=True, capped=True,
         install=installers.fly, program='MULLEMEC.EXE'),
 }
+# Processes of an InstallShield installer. They are told that they run on Windows 98, since many
+# of them refuse to install under "Windows NT".
+SETUP_PROGRAMS = ['setup.exe', 'ikernel.exe', '_ins5576._mp', '_ins5176._mp', '_ins0576._mp',
+                  '_ins0432._mp', 'idriver.exe', 'idrivert.exe', 'msiexec.exe']
 # Discs that do not run under Wine yet (see TODO.md); kept out of the menu.
 HIDDEN = {'thomas-og-tim', 'thomas-og-tim-2', 'magnus-myggen-leg-og-laer'}
 
@@ -93,7 +97,7 @@ def find_exe(folder):
         if d.count(os.sep) - folder.count(os.sep) > 1:
             continue
         for f in sorted(files):
-            if f.lower().endswith('.exe') and not re.search(r'install|setup', f, re.I):
+            if f.lower().endswith('.exe') and not installers.HELPERS.search(os.path.relpath(os.path.join(d, f), folder)):
                 return os.path.join(d, f)
     return None
 
@@ -151,9 +155,8 @@ class Launcher:
             wine_reg(r'HKCU\Environment', '/v', name, '/d', 'Z:' + TEMP.replace('/', '\\'))
         if SPECIAL:
             wine_reg(r'HKLM\Software\Wine\Drives', '/v', 'd:', '/d', 'cdrom', '/reg:64')
-            for cfg in SPECIAL.values():
-                for name in cfg.get('win98', []):
-                    wine_reg(r'HKCU\Software\Wine\AppDefaults' + '\\' + name, '/v', 'Version', '/d', 'win98')
+            for name in {n.lower() for c in SPECIAL.values() for n in c.get('win98', [])} | set(SETUP_PROGRAMS):
+                wine_reg(r'HKCU\Software\Wine\AppDefaults' + '\\' + name, '/v', 'Version', '/d', 'win98')
             subprocess.run(['wineserver', '-w'], env=WINE_ENV)
         games = []
         isos = sorted(f for f in os.listdir(ISO_DIR) if f.lower().endswith('.iso')) if os.path.isdir(ISO_DIR) else []
@@ -175,6 +178,9 @@ class Launcher:
                 games.append((title_of(iso), dict(cfg, slug=slug, disc=dest, iso=os.path.join(ISO_DIR, iso))))
             elif (exe := find_exe(dest)):
                 games.append((title_of(iso), dict(exe=exe, slug=slug)))
+            elif installers.cabinet(dest):  # the game is inside its installer, which runs at the first tap
+                games.append((title_of(iso), dict(cab='Spil/' + slug, slug=slug, disc=dest,
+                                                  iso=os.path.join(ISO_DIR, iso))))
         slugs = {game['slug'] for _, game in games}
         games = [(t, g) for t, g in games if g.get('needs', g['slug']) in slugs]
         self.root.after(0, self.show, games)
@@ -307,12 +313,17 @@ class Launcher:
         env = dict(WINE_ENV, DISPLAY=':2')
         if game.get('capped'):
             env['LD_PRELOAD'] = '/opt/pixeline/framecap.so'
-        exe = game['exe']
+        exe = game.get('exe', '')
         if 'disc' in game:
             for drive in game.get('drives', ['d:']):
                 link(game['disc'], drive)
                 link(game['iso'], drive + ':')
             exe = os.path.join(DRIVE_C, exe)
+            if 'cab' in game:
+                try:
+                    exe = self.installed(game, env, size)
+                except Exception as e:  # back to the menu below; a new tap tries again
+                    print(f"{game['slug']}: kunne ikke installeres: {e!r}", flush=True)
             if not os.path.exists(exe) and 'install' in game:
                 try:
                     other = os.path.join(GAMES, game['needs']) if 'needs' in game else os.path.join(ISO_DIR, game['program'])
@@ -342,6 +353,66 @@ class Launcher:
         xephyr.terminate()
         xephyr.wait()
         self.root.after(0, self.back)
+
+    def installed(self, game, env, size):
+        """The program of a game that comes in an InstallShield installer, installed if need be.
+        The path is kept in a file next to where the game would be unpacked."""
+        folder = os.path.join(DRIVE_C, game['cab'])
+        note = folder + '.txt'
+        if os.path.exists(note):
+            with open(note, encoding='utf-8') as f:
+                exe = f.read().strip()
+            if os.path.exists(exe):
+                return exe
+        os.makedirs(os.path.dirname(folder), exist_ok=True)
+        before = set(installers.programs(DRIVE_C))
+        self.auto_setup(game['disc'], env, size)
+        new = [p for p in installers.programs(DRIVE_C) if p not in before]
+        exe = max(new, key=os.path.getsize, default=None)
+        if not exe:  # the installer did not work: do its job
+            print(f"{game['slug']}: installationsprogrammet virkede ikke, pakker selv ud", flush=True)
+            if not os.path.isdir(folder):
+                installers.installshield(game['disc'], folder)
+            exe = installers.program_in(folder)
+        with open(note, 'w', encoding='utf-8') as f:
+            f.write(exe)
+        return exe
+
+    def auto_setup(self, disc, env, size):
+        """Run the disc's own installer and answer every question with its default (Enter). Some
+        games only count as bought, not as a trial, when their installer has run."""
+        cab = installers.cabinet(disc)
+        setup = next((f for f in os.listdir(os.path.dirname(cab)) if f.lower() == 'setup.exe'), None)
+        if not setup:
+            return
+        self.start(env, setup, os.path.dirname(cab), size)
+        started, seen, gone = time.time(), False, 0
+        while time.time() - started < 300 and gone < 3:
+            time.sleep(1.5)
+            running = any(game_running(n) for n in SETUP_PROGRAMS)
+            seen = seen or running
+            gone = 0 if running or (not seen and time.time() - started < 60) else gone + 1
+            if running:
+                self.press_enter(env)
+        # whatever the installer opened when it was done: a readme, a shop, the game itself
+        subprocess.run(['wineserver', '-k'], env=env)
+        subprocess.run(['wineserver', '-w'], env=env)
+
+    @staticmethod
+    def press_enter(env):
+        """Enter for the frontmost dialog, after a click on it: it does not always have the
+        keyboard. xwininfo lists the windows from the front."""
+        tree = subprocess.run(['xwininfo', '-root', '-tree'], env=env, stdout=subprocess.PIPE,
+                              stderr=subprocess.DEVNULL).stdout.decode('latin1')
+        click = []
+        for w, h, x, y in re.findall(r'^ +0x\w+ ".*\.\w+" ".*"\) +(\d+)x(\d+)\S+ +\+(-?\d+)\+(-?\d+)$', tree, re.M):
+            if 100 < int(w) < 780 and 60 < int(h) < 580:
+                w, h, x, y = int(w), int(h), int(x), int(y)
+                # Next on the wizard's pages, which are 504x359; OK in a message box
+                x, y = (x + 364, y + 333) if (w, h) == (504, 359) else (x + w // 2, y + h - 22)
+                click = ['mousemove', str(x), str(y), 'click', '1', 'sleep', '0.3']
+                break
+        subprocess.run(['xdotool', *click, 'key', 'Return'], env=env, stderr=subprocess.DEVNULL)
 
     @staticmethod
     def start(env, name, cwd, size):

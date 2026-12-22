@@ -1,7 +1,7 @@
 """Installs the games whose own program is wrapped in SafeDisc, which does not run under Wine.
 Each one gets an unprotected program that can play its files. The program is copied last, since
 its presence marks a finished install."""
-import glob, os, shutil, struct, subprocess, tempfile
+import glob, os, re, shutil, struct, subprocess, tempfile
 
 
 def add_marker(source, target, frame, name):
@@ -80,3 +80,52 @@ def fly(disc, program, exe):
     with open(config, 'w', encoding='latin1') as f:  # skip the question about 3D graphics
         f.write(text.replace('setupwindow true', 'setupwindow false').replace('gtDirect3d', 'gtSoftware'))
     shutil.copy(program, exe)
+
+
+# Programs on a disc or in its installer that are not the game itself.
+HELPERS = re.compile(r'setup|install|launcher|autorun|mkcapdir|mmsuper|ikernel|isbew|confman|directx|dxmedia|'
+                     r'acro|quicktime|qt\d|unins|shockwave|flash|vcredist|\bupdate', re.I)
+# File groups of an InstallShield cabinet that a Danish player does not need.
+OTHER_GROUPS = re.compile(r'^<|direct ?x|superstarter|acrobat|quicktime|engine files|'
+                          r' (N|S|D|F|NO|SE|SF|FI|UK|US|DE|NL|EN)$|norw|swed|finn|germ|dutch|engl', re.I)
+
+
+def cabinet(disc):
+    """The disc's InstallShield cabinet, or None."""
+    for folder, dirs, files in os.walk(disc):
+        if folder.count(os.sep) - disc.count(os.sep) >= 2:
+            dirs[:] = []
+        for f in files:
+            if f.lower() == 'data1.cab':
+                return os.path.join(folder, f)
+    return None
+
+
+def programs(folder):
+    """The programs in a folder that may be a game."""
+    return [os.path.join(d, f) for d, _, files in os.walk(folder) for f in files
+            if f.lower().endswith('.exe') and not HELPERS.search(os.path.relpath(os.path.join(d, f), folder))]
+
+
+def program_in(folder):
+    """The game's program: the biggest one that is not a helper."""
+    return max(programs(folder), key=os.path.getsize, default=None)
+
+
+def installshield(disc, folder):
+    """Install a game without its installer: unpack the cabinet's file groups on top of each other
+    in one folder, the way the installer does. Danish groups last, so that they win."""
+    cab = cabinet(disc)
+    listing = subprocess.run(['unshield', 'g', cab], stdout=subprocess.PIPE).stdout.decode('latin1')
+    groups = [g for g in listing.splitlines()[1:] if g.strip() and not OTHER_GROUPS.search(g)]
+    partial = folder + '.tmp'
+    shutil.rmtree(partial, ignore_errors=True)
+    for group in sorted(groups, key=lambda g: bool(re.search(r'DK|DA$|danish', g))):
+        with tempfile.TemporaryDirectory(dir=os.path.dirname(folder)) as tmp:
+            subprocess.run(['unshield', '-g', group, '-d', tmp, 'x', cab], stdout=subprocess.DEVNULL)
+            for unpacked in os.listdir(tmp):
+                shutil.copytree(os.path.join(tmp, unpacked), partial, dirs_exist_ok=True,
+                                copy_function=shutil.move)
+    if not program_in(partial):
+        raise RuntimeError('intet spil i ' + cab)
+    os.rename(partial, folder)

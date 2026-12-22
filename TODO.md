@@ -33,7 +33,12 @@ All four are in /mnt/user/isos/pixeline and extracted to /config/games. The thre
   - It then goes black: Wine's 16-bit DIB.DRV fails (`CreateDC16 Failed to create HBITMAP over memory`, local heap full).
   - Probably a better fit for ScummVM, which supports Director 4.
 - [x] **Byg båd med Mulle Meck** (Director 6): works as of 2026-12-22. The exe must be named `MULLEBAD.EXE` in capitals, because its start script looks its own name up in a list. Saving, restarting and importing extra parts tested; no boat sailed yet.
-- [ ] **Byg fly med Mulle Meck** and **Opdag rummet med Mik Mekanik**: not possible with these copies. Both are protected with SafeDisc, which refuses them. The plane game shows its intro and then stops when `MulleMeck.exe` starts; its installer also reports a CRC error in `sounds.up`.
+- [x] **Opdag rummet med Mik Mekanik** (Director 9): works from the menu as of 2026-12-22, see `rummet.py`.
+  - Only its start program `Mikrum.exe` is wrapped in SafeDisc. The films and casts are plain Director 9 files, so the unprotected projector from Pixeline - I det Vilde Westen plays them. The game is shown only when that disc is there too.
+  - Tested in a clean container: install, name, sound, intro, launch pad, driving on the map, STOP, credits, back at the menu, and the saved name after a restart. Not tested: building and launching a rocket, and a real iPad.
+  - Progress is written to `Scenes/Data.cst` by STOP in the toolbox, hence `keep=True`.
+- [ ] **Byg fly med Mulle Meck** (own engine, not Director): the game code itself, `MulleMeck.exe`, is encrypted by SafeDisc, so another player does not help. The installer also reports a CRC error in `sounds.up`.
+  - The German edition (archive.org `Flugzeuge_bauen_Willy_Werkel`) was published without SafeDisc: `SETUP/MULLEMEC.EXE`, 389,120 bytes. Its `data.up` and `map.up` are the same size as the Danish ones; speech is in `sounds.up` and texts in `strings.txt`. Not tried yet: that program with the Danish files.
 - [x] **Byg bil med Mulle Meck** (Director, 32-bit): works from the menu as of 2026-12-22.
   - Tested: sound, typing a name, fetching parts and building a car that drives, the map, a visit to Skrottenborg, the diploma, quitting back to the menu, and the saved car after a restart.
   - The launcher recreates what the original installer lays out in `C:\Levende\Mulle`. Only `FILEIO.X32` goes in Xtras: with the other Xtras there, closing the diploma gives "XLib file not found".

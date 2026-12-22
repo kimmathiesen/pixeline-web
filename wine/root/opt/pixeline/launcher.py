@@ -4,7 +4,7 @@ back when the game quits."""
 import glob, os, re, shutil, subprocess, threading, time
 import tkinter as tk
 from PIL import ImageTk
-import covers
+import covers, rummet
 
 ISO_DIR = os.environ.get('ISO_DIR', '/isos')
 GAMES = '/config/games'
@@ -19,6 +19,8 @@ DRIVE_C = '/config/.wine/drive_c'
 # also shown to Wine as CD-ROM drive D: (folder plus ISO, so the volume label is right).
 #   exe     installed game, as a path under C:  (missing -> `copy` or `setup` first)
 #   copy    (file pattern on the disc, folder under C:) pairs that install the game; exe last
+#   install function(disc, disc of the `needs` game, exe) that installs the game instead of `copy`
+#   needs   slug of another game this one borrows files from; without it the game is not shown
 #   dirs    empty folders under C: that the game expects
 #   setup   original installer to run from D:
 #   drives  drive letters that show the disc (default d:)
@@ -44,6 +46,9 @@ SPECIAL = {
         dirs=['Levende/Mullebad/Skuder', 'Levende/Mullebad/Plugins'],
         copy=[('Xtras/*', 'Levende/Mullebad/Xtras'), ('Data/data.cst', 'Levende/Mullebad/Data'),
               ('Mullebad.hlp', 'Levende/Mullebad'), ('Mullebad.exe', 'Levende/Mullebad', 'MULLEBAD.EXE')]),
+    'opdag-rummet-med-mik-mekanik': dict(
+        exe='Levende/Mikrum/Rummet.exe', keep=True,
+        install=rummet.install, needs='pixeline-i-det-vilde-westen'),
 }
 # Discs that do not run under Wine yet (see TODO.md); kept out of the menu.
 HIDDEN = {'thomas-og-tim', 'thomas-og-tim-2', 'magnus-myggen-leg-og-laer'}
@@ -153,6 +158,8 @@ class Launcher:
                 games.append((title_of(iso), dict(cfg, slug=slug, disc=dest, iso=os.path.join(ISO_DIR, iso))))
             elif (exe := find_exe(dest)):
                 games.append((title_of(iso), dict(exe=exe, slug=slug)))
+        slugs = {game['slug'] for _, game in games}
+        games = [(t, g) for t, g in games if g.get('needs', g['slug']) in slugs]
         self.root.after(0, self.show, games)
 
     def say(self, text):
@@ -224,7 +231,12 @@ class Launcher:
                 link(game['disc'], drive)
                 link(game['iso'], drive + ':')
             exe = os.path.join(DRIVE_C, exe)
-            if not os.path.exists(exe):
+            if not os.path.exists(exe) and 'install' in game:
+                try:
+                    game['install'](game['disc'], os.path.join(GAMES, game['needs']), exe)
+                except Exception as e:  # back to the menu below; a new tap tries again
+                    print(f"{game['slug']}: kunne ikke installeres: {e!r}", flush=True)
+            elif not os.path.exists(exe):
                 for folder in game.get('dirs', []):
                     os.makedirs(os.path.join(DRIVE_C, folder), exist_ok=True)
                 for pattern, folder, *name in game.get('copy', []):

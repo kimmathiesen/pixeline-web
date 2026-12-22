@@ -105,6 +105,9 @@ særlige behov står i `SPECIAL` i `launcher.py`, og spil der endnu ikke virker,
   hvis siden lukkes, men en genstart af containeren mister det, der ikke er gemt.
 - **Byg båd med Mulle Meck:** skriv et navn og tryk Retur. Afslut med værktøjskassen og "Afslut spillet",
   ellers gemmes båden ikke.
+- **Opdag rummet med Mik Mekanik:** kræver, at ISO'en til Pixeline - I det Vilde Westen også ligger i mappen,
+  for spillet låner dens afspiller. Skriv et navn og tryk START. Afslut med værktøjskassen og STOP, ellers
+  bliver intet gemt.
 - **Ekstradele til Mulle Meck:** læg `.cst`-filerne i `.wine/drive_c/Levende/Mulle/Plugins` (biler) eller
   `Levende/Mullebad/Plugins` (både) i datamappen. Spillet henter dem og tømmer mappen ved næste start.
 - **I det Vilde Westen:** tryk OK til beskeden "Not enough memory available", så starter spillet.
@@ -118,7 +121,7 @@ særlige behov står i `SPECIAL` i `launcher.py`, og spil der endnu ikke virker,
 | `server.py` | Webserver: spilliste, afspillerside og spilfiler (tåler forkerte store/små bogstaver i stierne) |
 | `prepare.py` | Klargør en ISO: pakker ud, trækker startfilmen ud af .exe, retter Lingo-navne, små bogstaver |
 | `player/` | Den rettede DirPlayer. `dirplayer-pixeline.patch` viser ændringerne i forhold til v0.8.1 |
-| `wine/` | CD-skuffen: Dockerfile og spilmenuen (`launcher.py` og `covers.py` i `root/opt/pixeline/`) |
+| `wine/` | CD-skuffen: Dockerfile og spilmenuen (`launcher.py`, `covers.py` og `rummet.py` i `root/opt/pixeline/`) |
 | `unraid/` | Unraid-templates og ikon |
 | `.github/workflows/build.yml` | Bygger og publicerer imaget til ghcr.io |
 | `.gitea/workflows/build.yml` | Samme til en Gitea med Actions-runner (bruges ikke lige nu) |

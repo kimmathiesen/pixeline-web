@@ -96,7 +96,8 @@ særlige behov står i `SPECIAL` i `launcher.py`, og spil der endnu ikke virker,
   Spillet gemmer kun, når man slutter det med værktøjskassen og STOP-skiltet. Derfor kører det videre,
   hvis siden lukkes, men en genstart af containeren mister det, der ikke er gemt.
 - **I det Vilde Westen:** tryk OK til beskeden "Not enough memory available", så starter spillet.
-- **Kendt fejl:** *På bedstemors loft* hænger i introen med Pixeline og dørmanden (se TODO.md).
+- **På bedstemors loft:** i introen skal man pumpe Pixeline op på loftet. Tryk hurtigt på håndtaget foran
+  dørmanden, omkring 17 gange i træk. Holder man pause i over et sekund, synker hun ned igen.
 
 ## Indhold
 

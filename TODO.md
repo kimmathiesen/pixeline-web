@@ -3,7 +3,7 @@
 ## CD-skuffen (container cdskuffen, before 2026-12-22 pixeline-wine)
 
 - [ ] Test it on the iPad at https://192.168.68.58:3091. Check sound, check touch, and check that the game is back at the menu after closing the page.
-- [ ] **På bedstemors loft**: hangs in the intro with Pixeline and the doorman; the logo keeps blinking and there is sound. Clicking around the scene, Return and space do not help, Escape quits. The ISO unpacks without errors.
+- [x] **På bedstemors loft**: does not hang; the intro is a task. The lever in front of the doorman must be tapped about 17 times with less than a second between taps, or the platform sinks again (Intro3.dxr, read with DirPlayer). Tested 2026-12-22 under Wine: the loft and the dragon game work, with sound.
 - [ ] **Huset i eventyrskoven**: showed "Script Error. Continue?" once in the village, after a visit to the kitchen. "Yes" closes it and the game goes on. The same click did not bring it back.
 - [ ] **I det Vilde Westen**: playable as of 2026-12-22: tap OK in the error below and the game starts (2 of 2 tries; the menu, the office and the sheriff's room work, with sound). Left: get rid of the message, and "Slut" had not quit the game after 13 s. Earlier notes: under Wine it fails with "Not enough memory available for attempted operation" after it loads its .cxt files. These changes did not help: 16/24-bit colour, 640x480/800x600/1024x768, winxp/win98, running without a virtual desktop. The game uses the Xtras ZipXtra, ProgCopy, Multiusr and PMatic. Once Mesa OpenGL and PulseAudio were in place, the error message stopped appearing, but the screen stays black and the process sits idle.
 - [ ] **Lillebror**: clicking the "Afslut" door does not quit the game. Closing the page, or `wineserver -k`, still brings back the menu.
@@ -12,7 +12,7 @@
 
 Each game was started from the menu in a test container and clicked through its first scenes with xdotool, not in a browser.
 
-- Work: Syng leg og lær, For fulde sejl, I sommerhuset, Kong Gulerod, Fuld af fis og ballade, Hulen i træet, Huset i eventyrskoven, Lillebror, Skumlesens hævn, Mulle Meck, I det Vilde Westen (tap OK first). Does not: På bedstemors loft.
+- Work: Syng leg og lær, For fulde sejl, I sommerhuset, Kong Gulerod, Fuld af fis og ballade, Hulen i træet, Huset i eventyrskoven, Lillebror, Skumlesens hævn, Mulle Meck, På bedstemors loft (pump the lever), I det Vilde Westen (tap OK first).
 - Back at the menu after the game's own quit: Syng leg og lær, Fuld af fis og ballade. The others were not quit that way.
 - `on-disconnect` brings back the menu; Mulle Meck keeps running, as intended.
 - Sound was measured in all but Syng leg og lær and I sommerhuset.

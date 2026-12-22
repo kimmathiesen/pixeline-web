@@ -65,8 +65,22 @@ def picture_file(slug):
     return None
 
 
-def card(slug, title, busy=False):
-    """One cover: the picture with the title below. `busy` is how it looks once tapped."""
+def pill(text):
+    """The button that leads back to the front page."""
+    font = ImageFont.truetype(BODY, 17)
+    size = (int(font.getlength(text)) + 58, 44)
+    img = Image.new('RGB', size, YELLOW)
+    draw = ImageDraw.Draw(img)
+    draw.polygon([(18, 22), (30, 14), (30, 30)], fill=INK)
+    draw.text((40, 22), text, font=font, fill=INK, anchor='lm')
+    out = Image.new('RGB', size, GROUND)
+    out.paste(img, (0, 0), rounded(size, 22))
+    return out
+
+
+def card(slug, title, busy=False, count=0):
+    """One cover: the picture with the title below. `busy` is how it looks once tapped. With `count`
+    it stands for a series of that many games."""
     img = Image.new('RGB', CARD, YELLOW if busy else PAPER)
     try:
         with Image.open(picture_file(slug)) as f:
@@ -76,6 +90,10 @@ def card(slug, title, busy=False):
         cd = disc(84)
         pic.paste(cd, ((PICTURE[0] - 84) // 2, (PICTURE[1] - 84) // 2), cd)
     img.paste(pic, (0, 0))
+    if count:
+        badge = Image.new('RGB', (34, 26), YELLOW)
+        ImageDraw.Draw(badge).text((17, 13), str(count), font=ImageFont.truetype(BODY, 15), fill=INK, anchor='mm')
+        img.paste(badge, (CARD[0] - 42, 8), rounded((34, 26), 13))
     font, text = ImageFont.truetype(BODY, 14), 'Starter …' if busy else title
     lines = wrap(text, font, CARD[0] - 14)
     if len(lines) > 2:

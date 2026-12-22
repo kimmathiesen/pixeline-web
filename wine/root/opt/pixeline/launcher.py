@@ -17,6 +17,7 @@ DRIVE_C = '/config/.wine/drive_c'
 # Windows' temp folder, inside the container: with it on Unraid's user share (shfs), Director 9
 # games stop with "Not enough memory available for attempted operation".
 TEMP = '/tmp/wine'
+PAGE = 12  # cards on one page of the menu
 QUIT_KEY = 'F20'  # the page's Menu button sends it, see web/app.js
 
 # Games that need more than "start the first exe on the disc", keyed by slug. The disc is then
@@ -69,6 +70,15 @@ SETUP_PROGRAMS = ['setup.exe', 'ikernel.exe', '_ins5576._mp', '_ins5176._mp', '_
 HIDDEN = {'thomas-og-tim', 'thomas-og-tim-2', 'magnus-myggen-leg-og-laer'}
 
 
+# With more games than fit on one page, the menu opens with one card per series: (its name, what
+# the titles of its games contain). The first match counts.
+SERIES = [('Pixeline Skolehjælp', 'pixeline skolehjælp'), ('Pixeline', 'pixeline'),
+          ('Magnus og Myggen', 'magnus og myggen|magnus-myggen|skumlesen'),
+          ('Mulle Meck og Mik Mekanik', 'mulle meck|mik mekanik'), ('Bamse', 'bamse'),
+          ('Kaj og Andrea', 'kaj og andrea')]
+OTHER = 'Andre spil'
+
+
 def slugify(s):
     s = s.lower().replace('æ', 'ae').replace('ø', 'oe').replace('å', 'aa')
     return re.sub(r'[^a-z0-9]+', '-', s).strip('-')
@@ -78,6 +88,47 @@ def title_of(iso):
     """'Pixeline - og Kong Gulerod' reads as one name, 'Pixeline - Syng, leg og lær' as two parts."""
     t = re.sub(r'^Pixeline\s*-\s*(?=[a-zæøå])', 'Pixeline ', os.path.splitext(iso)[0])
     return re.sub(r'^Pixeline\s*-\s*', 'Pixeline: ', t)
+
+
+def series_of(title):
+    for name, pattern in SERIES:
+        if re.search(pattern, title, re.I):
+            return name
+    return title.split(' - ')[0] if ' - ' in title else OTHER
+
+
+def short(title, series):
+    """A game's title without the name of the series it is shown under."""
+    rest = re.sub('^' + re.escape(series) + r'\s*[-:]?\s*', '', title, flags=re.I)
+    return rest[:1].upper() + rest[1:] if rest else title
+
+
+def data_track(image):
+    """How a disc image is laid out: (bytes per sector, where a sector's data starts), or None if
+    it is not a data disc. Plain ISO files have (2048, 0); .bin, .img and .mdf files are raw."""
+    with open(image, 'rb') as f:
+        for size in (2048, 2352, 2448):
+            for start in (0, 16, 24):
+                f.seek(16 * size + start)
+                if f.read(6) == b'\x01CD001':
+                    return size, start
+    return None
+
+
+def as_iso(image, iso):
+    """The image itself if it is an ISO file, else `iso`, made from its data track if need be."""
+    size, start = data_track(image)
+    if size == 2048:
+        return image
+    if not os.path.exists(iso):
+        with open(image, 'rb') as f, open(iso + '.tmp', 'wb') as out:
+            f.seek(16 * size + start + 80)
+            sectors = int.from_bytes(f.read(4), 'little')  # after these come audio tracks, if any
+            f.seek(0)
+            for _ in range(sectors):
+                out.write(f.read(size)[start:start + 2048])
+        os.rename(iso + '.tmp', iso)
+    return iso
 
 
 def unpack(iso, dest):
@@ -141,6 +192,7 @@ class Launcher:
         self.status = self.canvas.create_text(self.size[0] / 2, self.size[1] / 2, fill='white', text='',
                                               width=600, justify='center', font=('Liberation Sans', 16))
         self.games, self.page, self.busy, self.cover, self.playing = [], 0, False, None, False
+        self.series = None  # the one that is open
         threading.Thread(target=self.prepare, daemon=True).start()
         threading.Thread(target=self.watch_quit_key, daemon=True).start()
 
@@ -159,28 +211,35 @@ class Launcher:
                 wine_reg(r'HKCU\Software\Wine\AppDefaults' + '\\' + name, '/v', 'Version', '/d', 'win98')
             subprocess.run(['wineserver', '-w'], env=WINE_ENV)
         games = []
-        isos = sorted(f for f in os.listdir(ISO_DIR) if f.lower().endswith('.iso')) if os.path.isdir(ISO_DIR) else []
+        isos = sorted(f for f in os.listdir(ISO_DIR) if f.lower().endswith(('.iso', '.bin', '.img', '.mdf'))
+                      and data_track(os.path.join(ISO_DIR, f))) if os.path.isdir(ISO_DIR) else []
         for i, iso in enumerate(isos):
             dest = os.path.join(GAMES, slugify(os.path.splitext(iso)[0]))
+            disc = os.path.join(ISO_DIR, iso)
             if not os.path.exists(dest + '.done'):
                 self.say(f'Pakker spil ud ({i + 1}/{len(isos)}): {title_of(iso)} …')
-                if not unpack(os.path.join(ISO_DIR, iso), dest):  # disk full, bad ISO: retry next start
+                try:
+                    complete = unpack(as_iso(disc, dest + '.iso'), dest)
+                except OSError:
+                    complete = False
+                if not complete:  # disk full, bad ISO: retry next start
                     print(f'{iso}: kunne ikke pakkes helt ud', flush=True)
                     continue
                 open(dest + '.done', 'w').close()
+            disc = as_iso(disc, dest + '.iso')
             slug = os.path.basename(dest)
-            if slug in HIDDEN:
+            if slug in HIDDEN or any(g['slug'] == slug for _, g in games):  # the same disc as .iso and .bin
                 continue
             cfg = SPECIAL.get(slug)
             if cfg and 'program' in cfg and not os.path.exists(os.path.join(ISO_DIR, cfg['program'])):
                 continue
             if cfg:
-                games.append((title_of(iso), dict(cfg, slug=slug, disc=dest, iso=os.path.join(ISO_DIR, iso))))
+                games.append((title_of(iso), dict(cfg, slug=slug, disc=dest, iso=disc)))
             elif (exe := find_exe(dest)):
                 games.append((title_of(iso), dict(exe=exe, slug=slug)))
             elif installers.cabinet(dest):  # the game is inside its installer, which runs at the first tap
                 games.append((title_of(iso), dict(cab='Spil/' + slug, slug=slug, disc=dest,
-                                                  iso=os.path.join(ISO_DIR, iso))))
+                                                  iso=disc)))
         slugs = {game['slug'] for _, game in games}
         games = [(t, g) for t, g in games if g.get('needs', g['slug']) in slugs]
         self.root.after(0, self.show, games)
@@ -219,31 +278,61 @@ class Launcher:
                                f'Ingen spil fundet. Læg ISO-filerne i mappen der er koblet til {ISO_DIR}.')
         self.draw()
 
+    def cards(self):
+        """What the menu shows now: (title, game) pairs, or (series, [its games]) on the front page."""
+        if len(self.games) <= PAGE:
+            return self.games
+        groups = {}
+        for title, game in self.games:
+            groups.setdefault(series_of(title), []).append((title, game))
+        for name in [n for n, g in groups.items() if len(g) == 1 and n != OTHER]:
+            groups.setdefault(OTHER, []).extend(groups.pop(name))
+        if self.series in groups:
+            return sorted((short(t, self.series), g) for t, g in groups[self.series])
+        return sorted(groups.items(), key=lambda g: (g[0] == OTHER, g[0]))
+
     def draw(self):
-        """Lay out one page of covers, up to 4 x 3; more games get arrows to the other pages."""
+        """Lay out one page of cards, up to 4 x 3; more get arrows to the other pages."""
         self.canvas.delete('page')
         (w, h), gap, top = covers.CARD, 12, 72
-        pages = max(1, -(-len(self.games) // 12))
+        cards = self.cards()
+        pages = max(1, -(-len(cards) // PAGE))
         self.page %= pages
-        shown = self.games[self.page * 12:self.page * 12 + 12]
-        for i, (title, game) in enumerate(shown):
+        shown = cards[self.page * PAGE:self.page * PAGE + PAGE]
+        for i, (title, what) in enumerate(shown):
             row, col = divmod(i, 4)
             columns = min(4, len(shown))
             x = (self.size[0] - columns * w - (columns - 1) * gap) // 2 + col * (w + gap)
             y = top + row * (h + gap)
-            slug = game['slug']
-            self.images[slug] = ImageTk.PhotoImage(covers.card(slug, title))
-            item = self.canvas.create_image(x, y, image=self.images[slug], anchor='nw', tags='page')
-            self.canvas.tag_bind(item, '<Button-1>', lambda e, i=item, t=title, g=game: self.play(i, t, g))
-        if pages > 1:
-            for x, step, arrow in ((60, -1, '◀'), (150, 1, '▶')):
-                item = self.canvas.create_text(x, 37, text=arrow, fill=covers.YELLOW, tags='page',
-                                               font=('Noto Sans Symbols2', 32))
-                self.canvas.tag_bind(item, '<Button-1>', lambda e, s=step: self.turn(s))
+            if isinstance(what, list):
+                slug = next((g['slug'] for _, g in what if covers.picture_file(g['slug'])), '')
+                key, picture = 'series ' + title, covers.card(slug, title, count=len(what))
+            else:
+                key, picture = what['slug'], covers.card(what['slug'], title)
+            self.images[key] = ImageTk.PhotoImage(picture)
+            item = self.canvas.create_image(x, y, image=self.images[key], anchor='nw', tags='page')
+            self.canvas.tag_bind(item, '<Button-1>', (lambda e, t=title: self.open(t)) if isinstance(what, list)
+                                 else (lambda e, i=item, t=title, g=what: self.play(i, t, g)))
+        buttons = [(690, '◀', lambda e: self.turn(-1)), (760, '▶', lambda e: self.turn(1))] if pages > 1 else []
+        if self.series:
+            self.images['back'] = ImageTk.PhotoImage(covers.pill('Alle spil'))
+            item = self.canvas.create_image(20, 37, image=self.images['back'], anchor='w', tags='page')
+            self.canvas.tag_bind(item, '<Button-1>', lambda e: self.open(None))
+        for x, arrow, action in buttons:
+            item = self.canvas.create_text(x, 37, text=arrow, fill=covers.YELLOW, tags='page',
+                                           font=('Noto Sans Symbols2', 32))
+            self.canvas.tag_bind(item, '<Button-1>', action)
 
     def turn(self, step):
-        self.page += step
-        self.draw()
+        if not self.busy:
+            self.page += step
+            self.draw()
+
+    def open(self, series):
+        """Show the games of a series, or the front page."""
+        if not self.busy:
+            self.series, self.page = series, 0
+            self.draw()
 
     def play(self, item, title, game):
         if self.busy:

@@ -13,7 +13,7 @@
   <Category>GameServers: MediaServer:Other</Category>
   <WebUI>https://[IP]:[PORT:3001]/</WebUI>
   <TemplateURL>https://raw.githubusercontent.com/kimmathiesen/pixeline-web/main/unraid/cdskuffen.xml</TemplateURL>
-  <Icon>https://raw.githubusercontent.com/kimmathiesen/pixeline-web/main/unraid/icon.png</Icon>
+  <Icon>https://raw.githubusercontent.com/kimmathiesen/pixeline-web/main/unraid/cdskuffen.png</Icon>
   <ExtraParams>--shm-size=1g</ExtraParams>
   <PostArgs/>
   <CPUset/>

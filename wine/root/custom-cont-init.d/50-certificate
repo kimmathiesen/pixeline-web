@@ -1,0 +1,53 @@
+#!/bin/bash
+# Safari accepts a self-signed certificate for the page but not for its WebSocket, so the stream
+# never connects on iOS. With HOST_IP set, make a certificate for that address, signed by a small
+# authority the player installs once per device from https://<HOST_IP>:<port>/cd-skuffen.crt.
+# The authority is limited to that address and its key is thrown away after use.
+SSL=/config/ssl
+CA=$SSL/cd-skuffen.crt
+
+if [[ "$HOST_IP" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] && ! {
+     openssl verify -CAfile "$CA" -verify_ip "$HOST_IP" "$SSL/cert.pem" &&
+     openssl x509 -checkend 2592000 -in "$SSL/cert.pem"; } >/dev/null 2>&1; then
+  W=$(mktemp -d)
+  cat > "$W/ca.cnf" <<C
+[req]
+distinguished_name=dn
+prompt=no
+x509_extensions=v3
+[dn]
+CN=CD-skuffen (kun $HOST_IP)
+[v3]
+basicConstraints=critical,CA:TRUE,pathlen:0
+keyUsage=critical,keyCertSign,cRLSign
+subjectKeyIdentifier=hash
+nameConstraints=critical,permitted;IP:$HOST_IP/255.255.255.255,permitted;DNS:cdskuffen.local
+C
+  cat > "$W/leaf.ext" <<C
+basicConstraints=critical,CA:FALSE
+keyUsage=critical,digitalSignature
+extendedKeyUsage=serverAuth
+subjectAltName=IP:$HOST_IP,DNS:cdskuffen.local
+authorityKeyIdentifier=keyid
+C
+  # iOS refuses server certificates that last longer than 825 days.
+  if openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 820 -utf8 \
+       -config "$W/ca.cnf" -keyout "$W/ca.key" -out "$W/ca.crt" 2>/dev/null &&
+     openssl req -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -subj /CN=CD-skuffen \
+       -keyout "$W/leaf.key" -out "$W/leaf.csr" 2>/dev/null &&
+     openssl x509 -req -in "$W/leaf.csr" -CA "$W/ca.crt" -CAkey "$W/ca.key" -CAcreateserial \
+       -days 800 -extfile "$W/leaf.ext" -out "$W/leaf.crt" 2>/dev/null; then
+    mkdir -p "$SSL"
+    cat "$W/leaf.crt" "$W/ca.crt" > "$SSL/cert.pem"
+    install -m 600 "$W/leaf.key" "$SSL/cert.key"
+    install -m 644 "$W/ca.crt" "$CA"
+    chown -R abc:"$(id -gn abc)" "$SSL"
+    echo "[cd-skuffen] New certificate for $HOST_IP; install /cd-skuffen.crt on each device"
+  else
+    echo "[cd-skuffen] Could not make a certificate for $HOST_IP"
+  fi
+  rm -rf "$W"
+fi
+
+[[ -f "$CA" ]] && install -m 644 "$CA" /usr/share/selkies/web/cd-skuffen.crt
+exit 0

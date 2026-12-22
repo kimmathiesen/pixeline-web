@@ -79,6 +79,14 @@ særlige behov står i `SPECIAL` i `launcher.py`, og spil der endnu ikke virker,
 
 - **Opret:** som ovenfor, men med template-URL'en
   `https://raw.githubusercontent.com/kimmathiesen/pixeline-web/main/unraid/cdskuffen.xml`.
+- **iPad og iPhone (én gang pr. enhed):** sæt feltet "Serverens IP" (`HOST_IP`) til Towers adresse. Ellers
+  viser Safari kun "WebSocket disconnected". Gør derefter dette på enheden:
+  1. Åbn `https://192.168.68.58:3091/cd-skuffen.crt` i Safari, og hent profilen.
+  2. **Indstillinger → Generelt → VPN og enhedsadministration:** installer CD-skuffen.
+  3. **Indstillinger → Generelt → Om → Indstillinger for godkendte certifikater:** slå CD-skuffen til.
+
+  Certifikatet gælder kun den adresse og holder godt to år. Bagefter laver containeren et nyt ved en
+  genstart, og så skal trinnene gentages.
 - **Spil:** åbn `https://192.168.68.58:3091` og godkend certifikatet én gang. Lyden kræver https.
   Første start pakker alle ISO'er ud til `/mnt/user/appdata/pixeline-wine/games`, hvilket tager et par minutter.
   Mappen og imaget (`pixeline-web-wine`) har beholdt deres gamle navne.

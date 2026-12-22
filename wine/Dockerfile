@@ -13,7 +13,7 @@ RUN dpkg --add-architecture i386 \
  && rm -rf /var/lib/apt/lists/*
 
 COPY root/ /
-RUN chmod +x /defaults/autostart /opt/pixeline/on-disconnect \
+RUN chmod +x /defaults/autostart /opt/pixeline/on-disconnect /custom-cont-init.d/50-certificate \
  && mv /opt/pixeline/keyboard.js /usr/share/selkies/web/ \
  && sed -i 's#</body>#<script src="keyboard.js"></script></body>#' /usr/share/selkies/web/index.html \
  && grep -q keyboard.js /usr/share/selkies/web/index.html

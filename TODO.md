@@ -2,7 +2,8 @@
 
 ## CD-skuffen (container cdskuffen, before 2026-12-22 pixeline-wine)
 
-- [ ] Test it on the iPad at https://192.168.68.58:3091. Check sound, check touch, and check that the game is back at the menu after closing the page.
+- [x] iOS: "WebSocket disconnected" in a loop, because Safari refused the self-signed certificate for the stream. Works on an iPhone since 2026-12-22 with a certificate for the address (`custom-cont-init.d/50-certificate`); Mulle Meck was played there.
+- [ ] Still to check on iOS: sound, the keyboard button, and that the menu is back after closing the page.
 - [x] **På bedstemors loft**: does not hang; the intro is a task. The lever in front of the doorman must be tapped about 17 times with less than a second between taps, or the platform sinks again (Intro3.dxr, read with DirPlayer). Tested 2026-12-22 under Wine: the loft and the dragon game work, with sound.
 - [ ] **Huset i eventyrskoven**: showed "Script Error. Continue?" once in the village, after a visit to the kitchen. "Yes" closes it and the game goes on. The same click did not bring it back.
 - [ ] **I det Vilde Westen**: playable as of 2026-12-22: tap OK in the error below and the game starts (2 of 2 tries; the menu, the office and the sheriff's room work, with sound). Left: get rid of the message, and "Slut" had not quit the game after 13 s. Earlier notes: under Wine it fails with "Not enough memory available for attempted operation" after it loads its .cxt files. These changes did not help: 16/24-bit colour, 640x480/800x600/1024x768, winxp/win98, running without a virtual desktop. The game uses the Xtras ZipXtra, ProgCopy, Multiusr and PMatic. Once Mesa OpenGL and PulseAudio were in place, the error message stopped appearing, but the screen stays black and the process sits idle.

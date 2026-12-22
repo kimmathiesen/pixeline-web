@@ -23,6 +23,7 @@
   <Config Name="WebUI" Target="3001" Default="3091" Mode="tcp" Description="HTTPS-port til spillene" Type="Port" Display="always" Required="true" Mask="false">3091</Config>
   <Config Name="ISO-mappe" Target="/isos" Default="/mnt/user/isos/pixeline" Mode="ro" Description="Mappe med dine ISO-filer (læses kun)" Type="Path" Display="always" Required="true" Mask="false">/mnt/user/isos/pixeline</Config>
   <Config Name="Data" Target="/config" Default="/mnt/user/appdata/pixeline-wine" Mode="rw" Description="Udpakkede spil, Wine og gemte spil" Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/pixeline-wine</Config>
+  <Config Name="Serverens IP" Target="HOST_IP" Default="" Mode="" Description="Unraid-serverens IP-adresse, fx 192.168.1.10. Skal udfyldes, for at iPad og iPhone kan forbinde; se README." Type="Variable" Display="always" Required="false" Mask="false"></Config>
   <Config Name="PUID" Target="PUID" Default="99" Mode="" Description="Bruger-id" Type="Variable" Display="advanced" Required="true" Mask="false">99</Config>
   <Config Name="PGID" Target="PGID" Default="100" Mode="" Description="Gruppe-id" Type="Variable" Display="advanced" Required="true" Mask="false">100</Config>
   <Config Name="TZ" Target="TZ" Default="Europe/Copenhagen" Mode="" Description="Tidszone" Type="Variable" Display="advanced" Required="false" Mask="false">Europe/Copenhagen</Config>

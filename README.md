@@ -103,6 +103,10 @@ særlige behov står i `SPECIAL` i `launcher.py`, og spil der endnu ikke virker,
   Næste gang trykker du to gange hurtigt på navnet på listen. Hold fingeren på landkortet for at køre.
   Spillet gemmer kun, når man slutter det med værktøjskassen og STOP-skiltet. Derfor kører det videre,
   hvis siden lukkes, men en genstart af containeren mister det, der ikke er gemt.
+- **Byg båd med Mulle Meck:** skriv et navn og tryk Retur. Afslut med værktøjskassen og "Afslut spillet",
+  ellers gemmes båden ikke.
+- **Ekstradele til Mulle Meck:** læg `.cst`-filerne i `.wine/drive_c/Levende/Mulle/Plugins` (biler) eller
+  `Levende/Mullebad/Plugins` (både) i datamappen. Spillet henter dem og tømmer mappen ved næste start.
 - **I det Vilde Westen:** tryk OK til beskeden "Not enough memory available", så starter spillet.
 - **På bedstemors loft:** i introen skal man pumpe Pixeline op på loftet. Tryk hurtigt på håndtaget foran
   dørmanden, omkring 17 gange i træk. Holder man pause i over et sekund, synker hun ned igen.

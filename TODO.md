@@ -32,6 +32,8 @@ All four are in /mnt/user/isos/pixeline and extracted to /config/games. The thre
   - The CD check passes once D: is a CD-ROM. That needs `HKLM\Software\Wine\Drives "d:"="cdrom"` in the 64-bit registry view (`reg add ... /reg:64`), `dosdevices/d:` pointing to the game folder and `d::` to the ISO, and the game started with D:\ as its working directory.
   - It then goes black: Wine's 16-bit DIB.DRV fails (`CreateDC16 Failed to create HBITMAP over memory`, local heap full).
   - Probably a better fit for ScummVM, which supports Director 4.
+- [x] **Byg båd med Mulle Meck** (Director 6): works as of 2026-12-22. The exe must be named `MULLEBAD.EXE` in capitals, because its start script looks its own name up in a list. Saving, restarting and importing extra parts tested; no boat sailed yet.
+- [ ] **Byg fly med Mulle Meck** and **Opdag rummet med Mik Mekanik**: not possible with these copies. Both are protected with SafeDisc, which refuses them. The plane game shows its intro and then stops when `MulleMeck.exe` starts; its installer also reports a CRC error in `sounds.up`.
 - [x] **Byg bil med Mulle Meck** (Director, 32-bit): works from the menu as of 2026-12-22.
   - Tested: sound, typing a name, fetching parts and building a car that drives, the map, a visit to Skrottenborg, the diploma, quitting back to the menu, and the saved car after a restart.
   - The launcher recreates what the original installer lays out in `C:\Levende\Mulle`. Only `FILEIO.X32` goes in Xtras: with the other Xtras there, closing the diploma gives "XLib file not found".

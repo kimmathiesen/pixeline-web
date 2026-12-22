@@ -38,6 +38,12 @@ SPECIAL = {
         dirs=['Levende/Mulle/Biler', 'Levende/Mulle/Plugins'],
         copy=[('DATA/FILEIO.X32', 'Levende/Mulle/Xtras'), ('DATA/DATA.CST', 'Levende/Mulle/Data'),
               ('MULLE.HLP', 'Levende/Mulle'), ('DATA/MULLE32.EXE', 'Levende/Mulle')]),
+    # The game looks its own file name up in a list, where it is in capitals.
+    'byg-baad-med-mulle-meck': dict(
+        exe='Levende/Mullebad/MULLEBAD.EXE', drives=['b:', 'd:'], keep=True,
+        dirs=['Levende/Mullebad/Skuder', 'Levende/Mullebad/Plugins'],
+        copy=[('Xtras/*', 'Levende/Mullebad/Xtras'), ('Data/data.cst', 'Levende/Mullebad/Data'),
+              ('Mullebad.hlp', 'Levende/Mullebad'), ('Mullebad.exe', 'Levende/Mullebad', 'MULLEBAD.EXE')]),
 }
 # Discs that do not run under Wine yet (see TODO.md); kept out of the menu.
 HIDDEN = {'thomas-og-tim', 'thomas-og-tim-2', 'magnus-myggen-leg-og-laer'}
@@ -221,11 +227,11 @@ class Launcher:
             if not os.path.exists(exe):
                 for folder in game.get('dirs', []):
                     os.makedirs(os.path.join(DRIVE_C, folder), exist_ok=True)
-                for pattern, folder in game.get('copy', []):
+                for pattern, folder, *name in game.get('copy', []):
                     folder = os.path.join(DRIVE_C, folder)
                     os.makedirs(folder, exist_ok=True)
                     for f in glob.glob(os.path.join(game['disc'], pattern)):
-                        shutil.copy(f, folder)
+                        shutil.copy(f, os.path.join(folder, *name))
             if not os.path.exists(exe) and game.get('setup'):
                 # First time: the original installer, clicked through by the player
                 self.start(env, game['setup'], game['disc'])

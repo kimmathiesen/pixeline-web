@@ -95,7 +95,8 @@ særlige behov står i `SPECIAL` i `launcher.py`, og spil der endnu ikke virker,
   Næste gang trykker du to gange hurtigt på navnet på listen. Hold fingeren på landkortet for at køre.
   Spillet gemmer kun, når man slutter det med værktøjskassen og STOP-skiltet. Derfor kører det videre,
   hvis siden lukkes, men en genstart af containeren mister det, der ikke er gemt.
-- **Kendt fejl:** *I det Vilde Westen* starter ikke under Wine (se TODO.md).
+- **I det Vilde Westen:** tryk OK til beskeden "Not enough memory available", så starter spillet.
+- **Kendt fejl:** *På bedstemors loft* hænger i introen med Pixeline og dørmanden (se TODO.md).
 
 ## Indhold
 

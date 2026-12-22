@@ -1,0 +1,3 @@
+#!/bin/sh
+# Selkies runs this when a player comes (back): the game they left goes on.
+rm -f /tmp/player-left

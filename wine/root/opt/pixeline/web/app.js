@@ -1,0 +1,84 @@
+// Makes the stream usable as an app on a tablet's home screen, where there is no browser bar:
+// one small button that opens "Menu" (end the game) and "Tastatur" (on-screen keyboard).
+(() => {
+  const css = `
+    #cd-bar { position: fixed; top: 6px; right: 6px; z-index: 3000; display: flex; flex-direction: column;
+      align-items: flex-end; gap: 8px; font: 600 17px -apple-system, "Segoe UI", sans-serif; }
+    #cd-bar button, #cd-ask button { min-height: 48px; padding: 0 18px; border: 0; border-radius: 12px;
+      font: inherit; color: #fff; background: #16393d; touch-action: manipulation; -webkit-user-select: none; }
+    #cd-toggle { width: 44px; min-height: 44px !important; padding: 0 !important; opacity: .7; }
+    #cd-bar.open #cd-toggle { opacity: 1; }
+    #cd-bar:not(.open) .item { display: none; }
+    #cd-ask { position: fixed; inset: 0; z-index: 3001; display: flex; align-items: center;
+      justify-content: center; background: rgba(0,0,0,.6); font: 18px -apple-system, "Segoe UI", sans-serif; }
+    #cd-ask > div { max-width: 420px; margin: 16px; padding: 24px; border-radius: 16px; background: #fff7e0;
+      color: #222; line-height: 1.4; }
+    #cd-ask h2 { margin: 0 0 8px; font-size: 22px; }
+    #cd-ask p { margin: 0 0 20px; }
+    #cd-ask .row { display: flex; gap: 12px; justify-content: flex-end; }
+    #cd-ask .no { background: #ddd3b5; color: #222; }
+    #cd-ask .yes { background: #c8102e; }
+    html, body { overscroll-behavior: none; -webkit-touch-callout: none; }`;
+  document.head.append(Object.assign(document.createElement('style'), { textContent: css }));
+
+  const button = (text, label, action, name = 'item') => {
+    const b = Object.assign(document.createElement('button'), { textContent: text, className: name });
+    b.setAttribute('aria-label', label);
+    b.addEventListener('click', action);
+    return b;
+  };
+  const bar = Object.assign(document.createElement('div'), { id: 'cd-bar' });
+  const close = () => bar.classList.remove('open');
+  const toggle = button('\u2261', 'Knapper', () => bar.classList.toggle('open'), '');
+  toggle.id = 'cd-toggle';
+  toggle.style.fontSize = '28px';
+
+  // The launcher watches for this key (see QUIT_KEY in launcher.py); no game uses it.
+  const quit = () => {
+    const key = { key: 'F20', code: 'F20', keyCode: 131, which: 131, bubbles: true, cancelable: true };
+    const target = document.getElementById('overlayInput') || window;
+    target.dispatchEvent(new KeyboardEvent('keydown', key));
+    setTimeout(() => target.dispatchEvent(new KeyboardEvent('keyup', key)), 400);
+  };
+  const ask = () => {
+    close();
+    const box = Object.assign(document.createElement('div'), { id: 'cd-ask' });
+    box.innerHTML = '<div role="dialog" aria-modal="true"><h2>Tilbage til menuen?</h2>' +
+      '<p>Nogle spil gemmer kun, når de sluttes med deres egen STOP- eller Slut-knap.</p>' +
+      '<div class="row"></div></div>';
+    const done = () => box.remove();
+    box.querySelector('.row').append(button('Bliv her', 'Bliv her', done, 'no'),
+      button('Til menuen', 'Til menuen', () => { done(); quit(); }, 'yes'));
+    document.body.append(box);
+  };
+
+  // Selkies has its own keyboard button, but only together with its whole sidebar, which is hidden.
+  // This focuses the same hidden field; iOS allows that only directly in the tap.
+  const keyboard = () => {
+    close();
+    const field = document.getElementById('keyboard-input-assist');
+    if (!field) return;
+    field.removeAttribute('aria-hidden');
+    field.value = '';
+    field.focus({ preventScroll: true });
+    document.getElementById('overlayInput') // a tap on the game puts it away again
+      ?.addEventListener('touchstart', () => field.blur(), { once: true, passive: true });
+  };
+
+  bar.append(toggle, button('Menu', 'Tilbage til menuen', ask));
+  if (navigator.maxTouchPoints > 0) bar.append(button('Tastatur', 'Vis tastatur', keyboard));
+  document.body.append(bar);
+  document.addEventListener('pointerdown', e => bar.contains(e.target) || close(), true);
+
+  // Keep the tablet awake while playing; the lock is lost whenever the app is left.
+  let lock = null;
+  const awake = async () => {
+    if (lock || document.hidden || !navigator.wakeLock) return;
+    try {
+      lock = await navigator.wakeLock.request('screen');
+      lock.addEventListener('release', () => { lock = null; });
+    } catch { /* not allowed right now; the next tap tries again */ }
+  };
+  document.addEventListener('pointerdown', awake, true);
+  document.addEventListener('visibilitychange', awake);
+})();

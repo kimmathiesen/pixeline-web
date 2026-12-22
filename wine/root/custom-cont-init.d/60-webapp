@@ -1,0 +1,15 @@
+#!/bin/bash
+# The base image writes its own name and icon at every start; put CD-skuffen's back, so that
+# "Add to Home Screen" gives a proper app.
+WEB=/usr/share/selkies/web
+cp /opt/pixeline/web/icon-180.png "$WEB/icon.png"
+cp /opt/pixeline/web/icon-180.png "$WEB/favicon.ico"
+cp /opt/pixeline/web/icon-512.png "$WEB/icon-512.png"
+cat > "$WEB/manifest.json" <<J
+{"id": "/", "name": "$TITLE", "short_name": "$TITLE", "lang": "da", "start_url": "./", "scope": "./",
+ "display": "fullscreen", "display_override": ["fullscreen", "standalone"], "orientation": "landscape",
+ "background_color": "#12363b", "theme_color": "#12363b",
+ "icons": [{"src": "icon.png", "type": "image/png", "sizes": "180x180"},
+           {"src": "icon-512.png", "type": "image/png", "sizes": "512x512", "purpose": "any maskable"}]}
+J
+exit 0

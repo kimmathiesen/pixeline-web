@@ -1,10 +1,10 @@
 """Game picker shown in the Selkies stream. Unpacks the ISOs from /isos into /config/games the
 first time, then starts the chosen game under Wine on its own 16-bit Xephyr screen and comes
 back when the game quits."""
-import glob, os, re, shutil, subprocess, threading, time
+import ctypes, glob, os, re, shutil, subprocess, threading, time
 import tkinter as tk
 from PIL import ImageTk
-import covers, installers
+import covers, installers, screen
 
 ISO_DIR = os.environ.get('ISO_DIR', '/isos')
 GAMES = '/config/games'
@@ -17,6 +17,7 @@ DRIVE_C = '/config/.wine/drive_c'
 # Windows' temp folder, inside the container: with it on Unraid's user share (shfs), Director 9
 # games stop with "Not enough memory available for attempted operation".
 TEMP = '/tmp/wine'
+QUIT_KEY = 'F20'  # the page's Menu button sends it, see web/app.js
 
 # Games that need more than "start the first exe on the disc", keyed by slug. The disc is then
 # also shown to Wine as CD-ROM drive D: (folder plus ISO, so the volume label is right).
@@ -135,8 +136,9 @@ class Launcher:
         self.canvas.create_image(0, 0, image=self.images[''], anchor='nw')
         self.status = self.canvas.create_text(self.size[0] / 2, self.size[1] / 2, fill='white', text='',
                                               width=600, justify='center', font=('Liberation Sans', 16))
-        self.games, self.page, self.busy, self.cover = [], 0, False, None
+        self.games, self.page, self.busy, self.cover, self.playing = [], 0, False, None, False
         threading.Thread(target=self.prepare, daemon=True).start()
+        threading.Thread(target=self.watch_quit_key, daemon=True).start()
 
     def prepare(self):
         os.makedirs(GAMES, exist_ok=True)
@@ -176,6 +178,31 @@ class Launcher:
         slugs = {game['slug'] for _, game in games}
         games = [(t, g) for t, g in games if g.get('needs', g['slug']) in slugs]
         self.root.after(0, self.show, games)
+
+    def watch_quit_key(self):
+        """End the game when QUIT_KEY is pressed. The key goes to the game's own screen, so ask the
+        X server which keys are down. A game that reports itself closed brings the menu back."""
+        x11 = ctypes.CDLL('libX11.so.6')
+        x11.XOpenDisplay.restype = ctypes.c_void_p
+        x11.XStringToKeysym.restype = ctypes.c_ulong
+        x11.XKeysymToKeycode.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
+        x11.XCloseDisplay.argtypes = [ctypes.c_void_p]
+        x11.XQueryKeymap.argtypes = [ctypes.c_void_p, ctypes.c_char_p]
+        display, keys = x11.XOpenDisplay(None), ctypes.create_string_buffer(32)
+        keysym = x11.XStringToKeysym(QUIT_KEY.encode())
+        while True:
+            time.sleep(0.1)
+            x11.XQueryKeymap(display, keys)
+            if not self.busy or not any(keys.raw):
+                continue
+            # Selkies gives a key that the layout lacks a code when it is first used, and Xlib
+            # remembers the old layout, so look it up on a new connection
+            fresh = x11.XOpenDisplay(None)
+            code = x11.XKeysymToKeycode(fresh, keysym) & 0xff
+            x11.XCloseDisplay(fresh)
+            if code and keys.raw[code // 8] >> code % 8 & 1:
+                subprocess.run(['wineserver', '-k'], env=WINE_ENV)
+                time.sleep(2)
 
     def say(self, text):
         self.root.after(0, lambda: self.canvas.itemconfig(self.status, text=text))
@@ -221,7 +248,8 @@ class Launcher:
         threading.Thread(target=self.run_game, args=(game,), daemon=True).start()
 
     def stage(self, size):
-        """Cover the menu with black and return the X window in the middle of it for a smaller game."""
+        """Cover the menu with black and return the X window in the middle of it for the game. When the
+        stream is made smaller than the game's screen, only the middle of that shows."""
         ready, made = threading.Event(), []
 
         def make():
@@ -238,7 +266,24 @@ class Launcher:
         ready.wait()
         return made[0]
 
+    def fit(self, size):
+        """Keep the stream at the size of the game's picture while it runs."""
+        self.playing = True
+        now = lambda: (self.root.winfo_width(), self.root.winfo_height())
+        fixed = tuple(int(n) for n in size.split('x'))
+
+        def run():
+            if fixed == screen.FULL:
+                screen.watch(lambda: self.playing, now, screen.resize)
+            while self.playing:
+                if now() != fixed:
+                    screen.resize(fixed)
+                time.sleep(1)
+        threading.Thread(target=run, daemon=True).start()
+
     def back(self):
+        if (self.root.winfo_width(), self.root.winfo_height()) != self.size:
+            screen.resize(self.size)
         if self.cover:
             self.cover.destroy()
             self.cover = None
@@ -252,16 +297,13 @@ class Launcher:
         elif os.path.exists(KEEP_FLAG):
             os.remove(KEEP_FLAG)
         depth, size = str(game.get('depth', 16)), game.get('size', SIZE)
-        where = ['-fullscreen'] if size == SIZE else ['-parent', str(self.stage(size))]
-        xephyr = subprocess.Popen(['Xephyr', ':2', *where, '-screen', size + 'x' + depth,
+        xephyr = subprocess.Popen(['Xephyr', ':2', '-parent', str(self.stage(size)), '-screen', size + 'x' + depth,
                                    '-no-host-grab', '-nolisten', 'tcp', '-title', TITLE],
                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         for _ in range(50):
             if os.path.exists('/tmp/.X11-unix/X2'):
                 break
             time.sleep(0.1)
-        if size == SIZE:
-            self.root.after(400, self.root.withdraw)  # the game's own screen covers the menu by now
         env = dict(WINE_ENV, DISPLAY=':2')
         if game.get('capped'):
             env['LD_PRELOAD'] = '/opt/pixeline/framecap.so'
@@ -293,8 +335,10 @@ class Launcher:
             self.start(env, os.path.basename(exe), os.path.dirname(exe), size)
             if game.get('pointer'):
                 subprocess.Popen(['python3', '/opt/pixeline/pointer.py'], env=env, stderr=subprocess.DEVNULL)
+            self.fit(size)
             self.wait_for([os.path.basename(exe)], None if covers.picture_file(game['slug']) else game['slug'])
         subprocess.run(['wineserver', '-k'], env=env)
+        self.playing = False
         xephyr.terminate()
         xephyr.wait()
         self.root.after(0, self.back)

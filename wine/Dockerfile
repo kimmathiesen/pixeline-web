@@ -19,14 +19,19 @@ RUN dpkg --add-architecture i386 \
 
 COPY root/ /
 COPY --from=framecap /framecap.so /opt/pixeline/
-RUN chmod +x /defaults/autostart /opt/pixeline/on-disconnect /custom-cont-init.d/50-certificate \
- && mv /opt/pixeline/keyboard.js /usr/share/selkies/web/ \
- && sed -i 's#</body>#<script src="keyboard.js"></script></body>#' /usr/share/selkies/web/index.html \
- && grep -q keyboard.js /usr/share/selkies/web/index.html
+RUN chmod +x /defaults/autostart /opt/pixeline/on-* /custom-cont-init.d/* \
+ && cp /opt/pixeline/web/app.js /usr/share/selkies/web/ \
+ && cd /usr/share/selkies/web \
+ && sed -i -e 's#</body>#<script src="app.js"></script></body>#' -e 's#<html lang="en">#<html lang="da">#' \
+      -e 's#<title>Selkies</title>#<title>CD-skuffen</title><meta name="apple-mobile-web-app-title" content="CD-skuffen">#' \
+      -e 's#content="black-translucent"#content="black"#' index.html \
+ && grep -q 'app.js.*' index.html && grep -q '<title>CD-skuffen' index.html
 
 # Kiosk: a fixed 800x600 screen with no Selkies controls, terminal or window menus. Closing
-# the page ends most games, so the next visit starts at the game picker (see on-disconnect).
+# the page ends most games after a while, so the next visit starts at the game picker (see
+# on-disconnect).
 ENV TITLE=CD-skuffen \
+    SELKIES_UI_ICON=/opt/pixeline/web/icon-512.png \
     SELKIES_MANUAL_WIDTH=800 \
     SELKIES_MANUAL_HEIGHT=600 \
     SELKIES_MANUAL_RESOLUTION=true \
@@ -35,6 +40,7 @@ ENV TITLE=CD-skuffen \
     SELKIES_UI_SHOW_SIDEBAR="false|locked" \
     SELKIES_ENABLE_CLIPBOARD="false|locked" \
     SELKIES_FILE_TRANSFERS=none \
+    SELKIES_RUN_AFTER_CONNECT=/opt/pixeline/on-connect \
     SELKIES_RUN_AFTER_DISCONNECT=/opt/pixeline/on-disconnect \
     HARDEN_DESKTOP=true \
     HARDEN_OPENBOX=true \

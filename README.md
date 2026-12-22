@@ -88,7 +88,10 @@ særlige behov står i `SPECIAL` i `launcher.py`, og spil der endnu ikke virker,
   Certifikatet gælder kun den adresse og holder godt to år. Bagefter laver containeren et nyt ved en
   genstart, og så skal trinnene gentages.
 - **Spil:** åbn `https://192.168.68.58:3091` og godkend certifikatet én gang. Lyden kræver https.
-  Første start pakker alle ISO'er ud til `/mnt/user/appdata/pixeline-wine/games`, hvilket tager et par minutter.
+  Første start pakker alle ISO'er ud til `/mnt/user/data/cdskuffen/spil`, hvilket tager et par minutter.
+- **Mapper:** ISO-filerne ligger i `/mnt/user/data/cdskuffen/iso` og de udpakkede spil i `/mnt/user/data/cdskuffen/spil`.
+  Kun Wine, gemte spil, billeder og certifikat ligger i `/mnt/user/appdata/pixeline-wine`. Enkelte spil gemmer dog
+  i deres egen mappe under `spil`, så tag backup af begge.
   Mappen og imaget (`pixeline-web-wine`) har beholdt deres gamle navne.
 - **Tilbage til menuen:** brug spillets egen "Slut"-knap. Ellers kan du lukke siden og åbne den igen,
   for så lukkes spillet

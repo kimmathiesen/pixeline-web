@@ -1,4 +1,9 @@
 #!/bin/sh
-# Selkies runs this when the page is closed: end the game so the next visit starts at the menu,
-# except for games that would lose the player's progress (keep=True in launcher.py).
-[ -e /tmp/keep-game ] || WINEPREFIX=/config/.wine wineserver -k
+# Selkies runs this when the page is closed. A tablet that locks, or a quick look at another app,
+# also closes the connection, so the game waits ten minutes before it is ended and the next visit
+# starts at the menu. Games that would lose the player's progress (keep=True in launcher.py) stay.
+date +%s%N > /tmp/player-left
+mark=$(cat /tmp/player-left)
+setsid sh -c "sleep ${LEAVE_SECONDS:-600}
+  [ \"\$(cat /tmp/player-left 2>/dev/null)\" = $mark ] || exit 0
+  [ -e /tmp/keep-game ] || WINEPREFIX=/config/.wine wineserver -k" >/dev/null 2>&1 </dev/null &

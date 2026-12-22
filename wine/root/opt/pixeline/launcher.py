@@ -3,13 +3,14 @@ first time, then starts the chosen game under Wine on its own 16-bit Xephyr scre
 back when the game quits."""
 import glob, os, re, shutil, subprocess, threading, time
 import tkinter as tk
+from PIL import ImageTk
+import covers
 
 ISO_DIR = os.environ.get('ISO_DIR', '/isos')
 GAMES = '/config/games'
 SIZE = os.environ.get('GAME_SIZE', '800x600')
 WINE_ENV = dict(os.environ, WINEPREFIX='/config/.wine', WINEDEBUG='-all',
                 WINEDLLOVERRIDES='mscoree,mshtml=')
-RED, YELLOW = '#c8102e', '#ffd800'
 TITLE = os.environ.get('TITLE', 'CD-skuffen')
 KEEP_FLAG = '/tmp/keep-game'  # read by on-disconnect
 DRIVE_C = '/config/.wine/drive_c'
@@ -92,14 +93,16 @@ class Launcher:
     def __init__(self):
         self.root = tk.Tk()
         self.root.title(TITLE)
-        self.root.configure(bg='black')
         self.root.attributes('-fullscreen', True)
-        self.status = tk.Label(self.root, text='', bg='black', fg='#aaa', font=('Liberation Sans', 14))
-        self.grid = tk.Frame(self.root, bg='black')
-        tk.Label(self.root, text=TITLE, bg='black', fg=YELLOW,
-                 font=('Liberation Sans', 30, 'bold')).pack(pady=(14, 6))
-        self.grid.pack(expand=True, fill='both', padx=16, pady=6)
-        self.status.pack(pady=6)
+        self.size = tuple(int(n) for n in SIZE.split('x'))
+        self.canvas = tk.Canvas(self.root, width=self.size[0], height=self.size[1], bg=covers.GROUND,
+                                highlightthickness=0)
+        self.canvas.pack(expand=True, fill='both')
+        self.images = {'': ImageTk.PhotoImage(covers.background(self.size, TITLE))}
+        self.canvas.create_image(0, 0, image=self.images[''], anchor='nw')
+        self.status = self.canvas.create_text(self.size[0] / 2, self.size[1] / 2, fill='white', text='',
+                                              width=600, justify='center', font=('Liberation Sans', 16))
+        self.games, self.page, self.busy = [], 0, False
         threading.Thread(target=self.prepare, daemon=True).start()
 
     def prepare(self):
@@ -128,29 +131,58 @@ class Launcher:
                 continue
             cfg = SPECIAL.get(slug)
             if cfg:
-                games.append((title_of(iso), dict(cfg, disc=dest, iso=os.path.join(ISO_DIR, iso))))
+                games.append((title_of(iso), dict(cfg, slug=slug, disc=dest, iso=os.path.join(ISO_DIR, iso))))
             elif (exe := find_exe(dest)):
-                games.append((title_of(iso), dict(exe=exe)))
+                games.append((title_of(iso), dict(exe=exe, slug=slug)))
         self.root.after(0, self.show, games)
 
     def say(self, text):
-        self.root.after(0, lambda: self.status.config(text=text))
+        self.root.after(0, lambda: self.canvas.itemconfig(self.status, text=text))
 
     def show(self, games):
-        self.status.config(text='' if games else f'Ingen spil fundet. Læg ISO-filerne i mappen der er koblet til {ISO_DIR}.')
-        for i, (title, game) in enumerate(sorted(games, key=lambda g: g[0])):
-            b = tk.Button(self.grid, text=title, bg=RED, fg=YELLOW, activebackground='#e0283f',
-                          activeforeground=YELLOW, font=('Liberation Sans', 18, 'bold'), relief='flat',
-                          wraplength=340, command=lambda g=game: self.play(g))
-            b.grid(row=i // 2, column=i % 2, sticky='nsew', padx=6, pady=6)
-        for c in range(2):
-            self.grid.columnconfigure(c, weight=1)
-        for r in range((len(games) + 1) // 2):
-            self.grid.rowconfigure(r, weight=1)
+        self.games = sorted(games, key=lambda g: g[0])
+        self.canvas.itemconfig(self.status, text='' if games else
+                               f'Ingen spil fundet. Læg ISO-filerne i mappen der er koblet til {ISO_DIR}.')
+        self.draw()
 
-    def play(self, game):
-        self.root.withdraw()
+    def draw(self):
+        """Lay out one page of covers, up to 4 x 3; more games get arrows to the other pages."""
+        self.canvas.delete('page')
+        (w, h), gap, top = covers.CARD, 12, 72
+        pages = max(1, -(-len(self.games) // 12))
+        self.page %= pages
+        shown = self.games[self.page * 12:self.page * 12 + 12]
+        for i, (title, game) in enumerate(shown):
+            row, col = divmod(i, 4)
+            columns = min(4, len(shown))
+            x = (self.size[0] - columns * w - (columns - 1) * gap) // 2 + col * (w + gap)
+            y = top + row * (h + gap)
+            slug = game['slug']
+            self.images[slug] = ImageTk.PhotoImage(covers.card(slug, title))
+            item = self.canvas.create_image(x, y, image=self.images[slug], anchor='nw', tags='page')
+            self.canvas.tag_bind(item, '<Button-1>', lambda e, i=item, t=title, g=game: self.play(i, t, g))
+        if pages > 1:
+            for x, step, arrow in ((60, -1, '◀'), (150, 1, '▶')):
+                item = self.canvas.create_text(x, 37, text=arrow, fill=covers.YELLOW, tags='page',
+                                               font=('Noto Sans Symbols2', 32))
+                self.canvas.tag_bind(item, '<Button-1>', lambda e, s=step: self.turn(s))
+
+    def turn(self, step):
+        self.page += step
+        self.draw()
+
+    def play(self, item, title, game):
+        if self.busy:
+            return
+        self.busy = True
+        self.images['busy'] = ImageTk.PhotoImage(covers.card(game['slug'], title, busy=True))
+        self.canvas.itemconfig(item, image=self.images['busy'])
         threading.Thread(target=self.run_game, args=(game,), daemon=True).start()
+
+    def back(self):
+        self.busy = False
+        self.draw()
+        self.root.deiconify()
 
     def run_game(self, game):
         if game.get('keep'):
@@ -165,6 +197,7 @@ class Launcher:
             if os.path.exists('/tmp/.X11-unix/X2'):
                 break
             time.sleep(0.1)
+        self.root.after(400, self.root.withdraw)  # the game's own screen covers the menu by now
         env = dict(WINE_ENV, DISPLAY=':2')
         exe = game['exe']
         if 'disc' in game:
@@ -186,11 +219,11 @@ class Launcher:
                 self.wait_for([game['setup']] + game.get('win98', []))
         if os.path.exists(exe):
             self.start(env, os.path.basename(exe), os.path.dirname(exe))
-            self.wait_for([os.path.basename(exe)])
+            self.wait_for([os.path.basename(exe)], None if covers.picture_file(game['slug']) else game['slug'])
         subprocess.run(['wineserver', '-k'], env=env)
         xephyr.terminate()
         xephyr.wait()
-        self.root.after(0, self.root.deiconify)
+        self.root.after(0, self.back)
 
     @staticmethod
     def start(env, name, cwd):
@@ -198,16 +231,19 @@ class Launcher:
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     @staticmethod
-    def wait_for(names):
+    def wait_for(names, slug=None):
         """Wine's desktop window outlives the program, so wait for the program processes
-        themselves: until one has been seen and none is left for 5 s, or none showed up in 120 s."""
-        started, seen, gone = time.time(), False, 0
+        themselves: until one has been seen and none is left for 5 s, or none showed up in 120 s. With `slug`, take that game's cover picture meanwhile."""
+        started, seen, gone, tick, best = time.time(), False, 0, 0, 0
         while True:
             running = any(game_running(n) for n in names)
             seen = seen or running
             gone = 0 if running else gone + 1
             if (seen and gone >= 5) or (not seen and time.time() - started > 120):
                 return
+            tick += 1
+            if slug and running and tick % 15 == 0 and tick <= 300:
+                best = covers.snapshot(slug, best)
             time.sleep(1)
 
 

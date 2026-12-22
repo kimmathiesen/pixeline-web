@@ -85,6 +85,9 @@ særlige behov står i `SPECIAL` i `launcher.py`, og spil der endnu ikke virker,
 - **Tilbage til menuen:** brug spillets egen "Slut"-knap. Ellers kan du lukke siden og åbne den igen,
   for så lukkes spillet
   (undtagen Mulle Meck).
+- **Billeder i menuen:** ligger i `/mnt/user/appdata/pixeline-wine/covers` som `<spil>.png` eller `.jpg`, hvor
+  navnet er det samme som spillets mappe under `games`. Et spil uden billede får selv et skærmbillede,
+  første gang det spilles. Billederne er spillenes egen grafik og følger derfor ikke med imaget.
 - **Tastatur:** på touchskærme åbner den lille knap øverst til højre skærmtastaturet.
 - **Skumlesens hævn** skal installeres første gang, du trykker på den. Klik igennem installationen
   og fjern fluebenet ved DirectX 6.1. Når installationen er færdig, starter spillet af sig selv.
@@ -101,7 +104,7 @@ særlige behov står i `SPECIAL` i `launcher.py`, og spil der endnu ikke virker,
 | `server.py` | Webserver: spilliste, afspillerside og spilfiler (tåler forkerte store/små bogstaver i stierne) |
 | `prepare.py` | Klargør en ISO: pakker ud, trækker startfilmen ud af .exe, retter Lingo-navne, små bogstaver |
 | `player/` | Den rettede DirPlayer. `dirplayer-pixeline.patch` viser ændringerne i forhold til v0.8.1 |
-| `wine/` | CD-skuffen: Dockerfile og spilmenuen (`root/opt/pixeline/launcher.py`) |
+| `wine/` | CD-skuffen: Dockerfile og spilmenuen (`launcher.py` og `covers.py` i `root/opt/pixeline/`) |
 | `unraid/` | Unraid-templates og ikon |
 | `.github/workflows/build.yml` | Bygger og publicerer imaget til ghcr.io |
 | `.gitea/workflows/build.yml` | Samme til en Gitea med Actions-runner (bruges ikke lige nu) |

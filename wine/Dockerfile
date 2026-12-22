@@ -7,7 +7,8 @@ FROM ghcr.io/linuxserver/baseimage-selkies:debiantrixie
 RUN dpkg --add-architecture i386 \
  && apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-      wine wine32:i386 wine64 xserver-xephyr p7zip-full python3-tk fonts-liberation \
+      wine wine32:i386 wine64 xserver-xephyr p7zip-full python3-tk python3-pil python3-pil.imagetk \
+      fonts-liberation fonts-comfortaa \
       libgl1 libgl1-mesa-dri libgl1:i386 libgl1-mesa-dri:i386 \
  && rm -rf /var/lib/apt/lists/*
 

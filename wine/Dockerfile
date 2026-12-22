@@ -1,4 +1,4 @@
-# Pixeline under Wine, streamed to a browser with Selkies.
+# CD-skuffen: old Danish CD-ROM games under Wine, streamed to a browser with Selkies.
 # The games run with the original Director projectors; each one gets its own 16-bit Xephyr
 # screen (Lillebror refuses 24-bit) inside the 800x600 Selkies display. Mesa's software OpenGL
 # is there for DirectDraw games such as Skumlesens hævn: without it Wine draws them black.
@@ -12,19 +12,23 @@ RUN dpkg --add-architecture i386 \
  && rm -rf /var/lib/apt/lists/*
 
 COPY root/ /
-RUN chmod +x /defaults/autostart
+RUN chmod +x /defaults/autostart /opt/pixeline/on-disconnect \
+ && mv /opt/pixeline/keyboard.js /usr/share/selkies/web/ \
+ && sed -i 's#</body>#<script src="keyboard.js"></script></body>#' /usr/share/selkies/web/index.html \
+ && grep -q keyboard.js /usr/share/selkies/web/index.html
 
 # Kiosk: a fixed 800x600 screen with no Selkies controls, terminal or window menus. Closing
-# the page ends the game, so the next visit always starts at the game picker.
-ENV TITLE=Pixeline \
+# the page ends most games, so the next visit starts at the game picker (see on-disconnect).
+ENV TITLE=CD-skuffen \
     SELKIES_MANUAL_WIDTH=800 \
     SELKIES_MANUAL_HEIGHT=600 \
     SELKIES_MANUAL_RESOLUTION=true \
     SELKIES_ENABLE_RESIZE=false \
+    SELKIES_WEB_ROOT=/usr/share/selkies/web \
     SELKIES_UI_SHOW_SIDEBAR="false|locked" \
     SELKIES_ENABLE_CLIPBOARD="false|locked" \
     SELKIES_FILE_TRANSFERS=none \
-    SELKIES_RUN_AFTER_DISCONNECT="WINEPREFIX=/config/.wine wineserver -k" \
+    SELKIES_RUN_AFTER_DISCONNECT=/opt/pixeline/on-disconnect \
     HARDEN_DESKTOP=true \
     HARDEN_OPENBOX=true \
     NO_DECOR=true \

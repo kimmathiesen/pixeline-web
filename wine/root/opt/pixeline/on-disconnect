@@ -1,0 +1,4 @@
+#!/bin/sh
+# Selkies runs this when the page is closed: end the game so the next visit starts at the menu,
+# except for games that would lose the player's progress (keep=True in launcher.py).
+[ -e /tmp/keep-game ] || WINEPREFIX=/config/.wine wineserver -k

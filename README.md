@@ -70,7 +70,7 @@ Når der er pushet til `main`, og GitHub Actions har bygget færdigt, viser Dock
 - **Nyt spil:** læg ISO'en i ISO-mappen og genstart containeren.
 - **Gør et spil klar igen:** slet dets mappe under `/mnt/user/appdata/pixeline/` og genstart.
 
-## Wine-udgaven (pixeline-wine)
+## CD-skuffen (Wine-udgaven, container `cdskuffen`)
 
 En anden container, der kører spillene med de originale Windows-programmer under Wine og
 streamer billede og lyd til browseren med Selkies. De fleste spil kræver ingen rettelser. Spil med
@@ -78,13 +78,20 @@ særlige behov står i `SPECIAL` i `launcher.py`, og spil der endnu ikke virker,
 (se [TODO.md](TODO.md)).
 
 - **Opret:** som ovenfor, men med template-URL'en
-  `https://raw.githubusercontent.com/kimmathiesen/pixeline-web/main/unraid/pixeline-wine.xml`.
+  `https://raw.githubusercontent.com/kimmathiesen/pixeline-web/main/unraid/cdskuffen.xml`.
 - **Spil:** åbn `https://192.168.68.58:3091` og godkend certifikatet én gang. Lyden kræver https.
   Første start pakker alle ISO'er ud til `/mnt/user/appdata/pixeline-wine/games`, hvilket tager et par minutter.
+  Mappen og imaget (`pixeline-web-wine`) har beholdt deres gamle navne.
 - **Tilbage til menuen:** brug spillets egen "Slut"-knap. Ellers kan du lukke siden og åbne den igen,
-  for så lukkes spillet.
+  for så lukkes spillet
+  (undtagen Mulle Meck).
+- **Tastatur:** på touchskærme åbner den lille knap øverst til højre skærmtastaturet.
 - **Skumlesens hævn** skal installeres første gang, du trykker på den. Klik igennem installationen
   og fjern fluebenet ved DirectX 6.1. Når installationen er færdig, starter spillet af sig selv.
+- **Byg bil med Mulle Meck:** tryk OK til beskeden om 256 farver. Skriv et navn og tryk Retur.
+  Næste gang trykker du to gange hurtigt på navnet på listen. Hold fingeren på landkortet for at køre.
+  Spillet gemmer kun, når man slutter det med værktøjskassen og STOP-skiltet. Derfor kører det videre,
+  hvis siden lukkes, men en genstart af containeren mister det, der ikke er gemt.
 - **Kendt fejl:** *I det Vilde Westen* starter ikke under Wine (se TODO.md).
 
 ## Indhold
@@ -94,7 +101,7 @@ særlige behov står i `SPECIAL` i `launcher.py`, og spil der endnu ikke virker,
 | `server.py` | Webserver: spilliste, afspillerside og spilfiler (tåler forkerte store/små bogstaver i stierne) |
 | `prepare.py` | Klargør en ISO: pakker ud, trækker startfilmen ud af .exe, retter Lingo-navne, små bogstaver |
 | `player/` | Den rettede DirPlayer. `dirplayer-pixeline.patch` viser ændringerne i forhold til v0.8.1 |
-| `wine/` | Wine-udgaven: Dockerfile og spilmenuen (`root/opt/pixeline/launcher.py`) |
+| `wine/` | CD-skuffen: Dockerfile og spilmenuen (`root/opt/pixeline/launcher.py`) |
 | `unraid/` | Unraid-templates og ikon |
 | `.github/workflows/build.yml` | Bygger og publicerer imaget til ghcr.io |
 | `.gitea/workflows/build.yml` | Samme til en Gitea med Actions-runner (bruges ikke lige nu) |

@@ -47,7 +47,7 @@ jobs:
           push: true
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
-            org.opencontainers.image.title=pixeline-wine
+            org.opencontainers.image.title=CD-skuffen
           tags: |
             ${{ steps.img.outputs.name }}-wine:latest
             ${{ steps.img.outputs.name }}-wine:${{ github.sha }}

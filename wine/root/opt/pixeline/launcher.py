@@ -1,7 +1,7 @@
 """Game picker shown in the Selkies stream. Unpacks the ISOs from /isos into /config/games the
 first time, then starts the chosen game under Wine on its own 16-bit Xephyr screen and comes
 back when the game quits."""
-import os, re, subprocess, threading, time
+import glob, os, re, shutil, subprocess, threading, time
 import tkinter as tk
 
 ISO_DIR = os.environ.get('ISO_DIR', '/isos')
@@ -10,17 +10,33 @@ SIZE = os.environ.get('GAME_SIZE', '800x600')
 WINE_ENV = dict(os.environ, WINEPREFIX='/config/.wine', WINEDEBUG='-all',
                 WINEDLLOVERRIDES='mscoree,mshtml=')
 RED, YELLOW = '#c8102e', '#ffd800'
+TITLE = os.environ.get('TITLE', 'CD-skuffen')
+KEEP_FLAG = '/tmp/keep-game'  # read by on-disconnect
 DRIVE_C = '/config/.wine/drive_c'
 
 # Games that need more than "start the first exe on the disc", keyed by slug. The disc is then
 # also shown to Wine as CD-ROM drive D: (folder plus ISO, so the volume label is right).
-#   exe     installed game, as a path under C:  (missing -> run `setup` from D: first)
+#   exe     installed game, as a path under C:  (missing -> `copy` or `setup` first)
+#   copy    (file pattern on the disc, folder under C:) pairs that install the game; exe last
+#   dirs    empty folders under C: that the game expects
+#   setup   original installer to run from D:
+#   drives  drive letters that show the disc (default d:)
 #   win98   exe names that must be told they run on Windows 98
+#   keep    leave the game running when the page is closed: it only saves from its own quit
+#           button, and that button works
 #   depth   colour depth of the game's Xephyr screen (default 16)
 SPECIAL = {
     'skumlesens-haevn': dict(
         exe='Program Files (x86)/IVANOFF Interactive/Skumlesens hævn/mm3run.exe',
         setup='SETUP.EXE', win98=['SETUP.EXE', '_INS5576._MP'], depth=24),
+    # Same layout as the original installer makes. Only FILEIO belongs in Xtras: the game opens
+    # and closes the others from the disc itself, and fails if they are loaded already. It takes
+    # the first removable drive as its CD, so the disc is shown on B: too.
+    'byg-bil-med-mulle-meck': dict(
+        exe='Levende/Mulle/MULLE32.EXE', drives=['b:', 'd:'], keep=True,
+        dirs=['Levende/Mulle/Biler', 'Levende/Mulle/Plugins'],
+        copy=[('DATA/FILEIO.X32', 'Levende/Mulle/Xtras'), ('DATA/DATA.CST', 'Levende/Mulle/Data'),
+              ('MULLE.HLP', 'Levende/Mulle'), ('DATA/MULLE32.EXE', 'Levende/Mulle')]),
 }
 # Discs that do not run under Wine yet (see TODO.md); kept out of the menu.
 HIDDEN = {'thomas-og-tim', 'thomas-og-tim-2', 'magnus-myggen-leg-og-laer'}
@@ -32,8 +48,9 @@ def slugify(s):
 
 
 def title_of(iso):
-    t = re.sub(r'^Pixelines?\s*(-\s*)?', '', os.path.splitext(iso)[0])
-    return t[:1].upper() + t[1:]
+    """'Pixeline - og Kong Gulerod' reads as one name, 'Pixeline - Syng, leg og lær' as two parts."""
+    t = re.sub(r'^Pixeline\s*-\s*(?=[a-zæøå])', 'Pixeline ', os.path.splitext(iso)[0])
+    return re.sub(r'^Pixeline\s*-\s*', 'Pixeline: ', t)
 
 
 def find_exe(folder):
@@ -74,12 +91,12 @@ def game_running(name):
 class Launcher:
     def __init__(self):
         self.root = tk.Tk()
-        self.root.title('Pixeline')
+        self.root.title(TITLE)
         self.root.configure(bg='black')
         self.root.attributes('-fullscreen', True)
         self.status = tk.Label(self.root, text='', bg='black', fg='#aaa', font=('Liberation Sans', 14))
         self.grid = tk.Frame(self.root, bg='black')
-        tk.Label(self.root, text='Pixeline', bg='black', fg=YELLOW,
+        tk.Label(self.root, text=TITLE, bg='black', fg=YELLOW,
                  font=('Liberation Sans', 30, 'bold')).pack(pady=(14, 6))
         self.grid.pack(expand=True, fill='both', padx=16, pady=6)
         self.status.pack(pady=6)
@@ -136,9 +153,13 @@ class Launcher:
         threading.Thread(target=self.run_game, args=(game,), daemon=True).start()
 
     def run_game(self, game):
+        if game.get('keep'):
+            open(KEEP_FLAG, 'w').close()
+        elif os.path.exists(KEEP_FLAG):
+            os.remove(KEEP_FLAG)
         depth = str(game.get('depth', 16))
         xephyr = subprocess.Popen(['Xephyr', ':2', '-screen', SIZE + 'x' + depth, '-fullscreen',
-                                   '-no-host-grab', '-nolisten', 'tcp', '-title', 'Pixeline'],
+                                   '-no-host-grab', '-nolisten', 'tcp', '-title', TITLE],
                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         for _ in range(50):
             if os.path.exists('/tmp/.X11-unix/X2'):
@@ -147,9 +168,18 @@ class Launcher:
         env = dict(WINE_ENV, DISPLAY=':2')
         exe = game['exe']
         if 'disc' in game:
-            link(game['disc'], 'd:')
-            link(game['iso'], 'd::')
+            for drive in game.get('drives', ['d:']):
+                link(game['disc'], drive)
+                link(game['iso'], drive + ':')
             exe = os.path.join(DRIVE_C, exe)
+            if not os.path.exists(exe):
+                for folder in game.get('dirs', []):
+                    os.makedirs(os.path.join(DRIVE_C, folder), exist_ok=True)
+                for pattern, folder in game.get('copy', []):
+                    folder = os.path.join(DRIVE_C, folder)
+                    os.makedirs(folder, exist_ok=True)
+                    for f in glob.glob(os.path.join(game['disc'], pattern)):
+                        shutil.copy(f, folder)
             if not os.path.exists(exe) and game.get('setup'):
                 # First time: the original installer, clicked through by the player
                 self.start(env, game['setup'], game['disc'])

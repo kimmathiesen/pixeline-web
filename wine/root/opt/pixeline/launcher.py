@@ -4,7 +4,7 @@ back when the game quits."""
 import glob, os, re, shutil, subprocess, threading, time
 import tkinter as tk
 from PIL import ImageTk
-import covers, rummet
+import covers, installers
 
 ISO_DIR = os.environ.get('ISO_DIR', '/isos')
 GAMES = '/config/games'
@@ -14,19 +14,26 @@ WINE_ENV = dict(os.environ, WINEPREFIX='/config/.wine', WINEDEBUG='-all',
 TITLE = os.environ.get('TITLE', 'CD-skuffen')
 KEEP_FLAG = '/tmp/keep-game'  # read by on-disconnect
 DRIVE_C = '/config/.wine/drive_c'
+# Windows' temp folder, inside the container: with it on Unraid's user share (shfs), Director 9
+# games stop with "Not enough memory available for attempted operation".
+TEMP = '/tmp/wine'
 
 # Games that need more than "start the first exe on the disc", keyed by slug. The disc is then
 # also shown to Wine as CD-ROM drive D: (folder plus ISO, so the volume label is right).
 #   exe     installed game, as a path under C:  (missing -> `copy` or `setup` first)
 #   copy    (file pattern on the disc, folder under C:) pairs that install the game; exe last
-#   install function(disc, disc of the `needs` game, exe) that installs the game instead of `copy`
+#   install function(disc, the thing in `needs` or `program`, exe) that installs the game, not `copy`
 #   needs   slug of another game this one borrows files from; without it the game is not shown
+#   program file next to the ISOs that the game runs with; without it the game is not shown
 #   dirs    empty folders under C: that the game expects
 #   setup   original installer to run from D:
 #   drives  drive letters that show the disc (default d:)
 #   win98   exe names that must be told they run on Windows 98
 #   keep    leave the game running when the page is closed: it only saves from its own quit
 #           button, and that button works
+#   size    the game's own screen size, shown in the middle (default 800x600)
+#   pointer True if the game adds up mouse movements itself, see pointer.py
+#   capped  True if the game must be held at 60 pictures a second, see framecap.c
 #   depth   colour depth of the game's Xephyr screen (default 16)
 SPECIAL = {
     'skumlesens-haevn': dict(
@@ -48,7 +55,10 @@ SPECIAL = {
               ('Mullebad.hlp', 'Levende/Mullebad'), ('Mullebad.exe', 'Levende/Mullebad', 'MULLEBAD.EXE')]),
     'opdag-rummet-med-mik-mekanik': dict(
         exe='Levende/Mikrum/Rummet.exe', keep=True,
-        install=rummet.install, needs='pixeline-i-det-vilde-westen'),
+        install=installers.rummet, needs='pixeline-i-det-vilde-westen'),
+    'byg-fly-med-mulle-meck': dict(
+        exe='Levende/Mullefly/Fly.exe', keep=True, size='640x480', pointer=True, capped=True,
+        install=installers.fly, program='MULLEMEC.EXE'),
 }
 # Discs that do not run under Wine yet (see TODO.md); kept out of the menu.
 HIDDEN = {'thomas-og-tim', 'thomas-og-tim-2', 'magnus-myggen-leg-og-laer'}
@@ -125,7 +135,7 @@ class Launcher:
         self.canvas.create_image(0, 0, image=self.images[''], anchor='nw')
         self.status = self.canvas.create_text(self.size[0] / 2, self.size[1] / 2, fill='white', text='',
                                               width=600, justify='center', font=('Liberation Sans', 16))
-        self.games, self.page, self.busy = [], 0, False
+        self.games, self.page, self.busy, self.cover = [], 0, False, None
         threading.Thread(target=self.prepare, daemon=True).start()
 
     def prepare(self):
@@ -134,6 +144,9 @@ class Launcher:
             self.say('Gør Wine klar …')
             subprocess.run(['wineboot', '-i'], env=dict(WINE_ENV, DISPLAY=':1'),
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        os.makedirs(TEMP, exist_ok=True)
+        for name in ('TEMP', 'TMP'):
+            wine_reg(r'HKCU\Environment', '/v', name, '/d', 'Z:' + TEMP.replace('/', '\\'))
         if SPECIAL:
             wine_reg(r'HKLM\Software\Wine\Drives', '/v', 'd:', '/d', 'cdrom', '/reg:64')
             for cfg in SPECIAL.values():
@@ -154,6 +167,8 @@ class Launcher:
             if slug in HIDDEN:
                 continue
             cfg = SPECIAL.get(slug)
+            if cfg and 'program' in cfg and not os.path.exists(os.path.join(ISO_DIR, cfg['program'])):
+                continue
             if cfg:
                 games.append((title_of(iso), dict(cfg, slug=slug, disc=dest, iso=os.path.join(ISO_DIR, iso))))
             elif (exe := find_exe(dest)):
@@ -205,7 +220,28 @@ class Launcher:
         self.canvas.itemconfig(item, image=self.images['busy'])
         threading.Thread(target=self.run_game, args=(game,), daemon=True).start()
 
+    def stage(self, size):
+        """Cover the menu with black and return the X window in the middle of it for a smaller game."""
+        ready, made = threading.Event(), []
+
+        def make():
+            self.cover = tk.Frame(self.root, bg='black')
+            self.cover.place(x=0, y=0, relwidth=1, relheight=1)
+            w, h = (int(n) for n in size.split('x'))
+            frame = tk.Frame(self.cover, width=w, height=h, bg='black')
+            frame.place(relx=0.5, rely=0.5, anchor='center')
+            self.root.update_idletasks()
+            made.append(frame.winfo_id())
+            self.root.focus_force()
+            ready.set()
+        self.root.after(0, make)
+        ready.wait()
+        return made[0]
+
     def back(self):
+        if self.cover:
+            self.cover.destroy()
+            self.cover = None
         self.busy = False
         self.draw()
         self.root.deiconify()
@@ -215,16 +251,20 @@ class Launcher:
             open(KEEP_FLAG, 'w').close()
         elif os.path.exists(KEEP_FLAG):
             os.remove(KEEP_FLAG)
-        depth = str(game.get('depth', 16))
-        xephyr = subprocess.Popen(['Xephyr', ':2', '-screen', SIZE + 'x' + depth, '-fullscreen',
+        depth, size = str(game.get('depth', 16)), game.get('size', SIZE)
+        where = ['-fullscreen'] if size == SIZE else ['-parent', str(self.stage(size))]
+        xephyr = subprocess.Popen(['Xephyr', ':2', *where, '-screen', size + 'x' + depth,
                                    '-no-host-grab', '-nolisten', 'tcp', '-title', TITLE],
                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         for _ in range(50):
             if os.path.exists('/tmp/.X11-unix/X2'):
                 break
             time.sleep(0.1)
-        self.root.after(400, self.root.withdraw)  # the game's own screen covers the menu by now
+        if size == SIZE:
+            self.root.after(400, self.root.withdraw)  # the game's own screen covers the menu by now
         env = dict(WINE_ENV, DISPLAY=':2')
+        if game.get('capped'):
+            env['LD_PRELOAD'] = '/opt/pixeline/framecap.so'
         exe = game['exe']
         if 'disc' in game:
             for drive in game.get('drives', ['d:']):
@@ -233,7 +273,8 @@ class Launcher:
             exe = os.path.join(DRIVE_C, exe)
             if not os.path.exists(exe) and 'install' in game:
                 try:
-                    game['install'](game['disc'], os.path.join(GAMES, game['needs']), exe)
+                    other = os.path.join(GAMES, game['needs']) if 'needs' in game else os.path.join(ISO_DIR, game['program'])
+                    game['install'](game['disc'], other, exe)
                 except Exception as e:  # back to the menu below; a new tap tries again
                     print(f"{game['slug']}: kunne ikke installeres: {e!r}", flush=True)
             elif not os.path.exists(exe):
@@ -246,10 +287,12 @@ class Launcher:
                         shutil.copy(f, os.path.join(folder, *name))
             if not os.path.exists(exe) and game.get('setup'):
                 # First time: the original installer, clicked through by the player
-                self.start(env, game['setup'], game['disc'])
+                self.start(env, game['setup'], game['disc'], size)
                 self.wait_for([game['setup']] + game.get('win98', []))
         if os.path.exists(exe):
-            self.start(env, os.path.basename(exe), os.path.dirname(exe))
+            self.start(env, os.path.basename(exe), os.path.dirname(exe), size)
+            if game.get('pointer'):
+                subprocess.Popen(['python3', '/opt/pixeline/pointer.py'], env=env, stderr=subprocess.DEVNULL)
             self.wait_for([os.path.basename(exe)], None if covers.picture_file(game['slug']) else game['slug'])
         subprocess.run(['wineserver', '-k'], env=env)
         xephyr.terminate()
@@ -257,8 +300,8 @@ class Launcher:
         self.root.after(0, self.back)
 
     @staticmethod
-    def start(env, name, cwd):
-        subprocess.Popen(['wine', 'explorer', '/desktop=pixeline,' + SIZE, name], cwd=cwd, env=env,
+    def start(env, name, cwd, size):
+        subprocess.Popen(['wine', 'explorer', '/desktop=pixeline,' + size, name], cwd=cwd, env=env,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     @staticmethod

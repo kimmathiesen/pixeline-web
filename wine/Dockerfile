@@ -2,6 +2,11 @@
 # The games run with the original Director projectors; each one gets its own 16-bit Xephyr
 # screen (Lillebror refuses 24-bit) inside the 800x600 Selkies display. Mesa's software OpenGL
 # is there for DirectDraw games such as Skumlesens hævn: without it Wine draws them black.
+FROM debian:trixie AS framecap
+RUN apt-get update && apt-get install -y --no-install-recommends gcc-multilib libc6-dev
+COPY framecap.c /
+RUN gcc -m32 -shared -fPIC -O2 -Wall -Werror -o /framecap.so /framecap.c -ldl
+
 FROM ghcr.io/linuxserver/baseimage-selkies:debiantrixie
 
 RUN dpkg --add-architecture i386 \
@@ -13,6 +18,7 @@ RUN dpkg --add-architecture i386 \
  && rm -rf /var/lib/apt/lists/*
 
 COPY root/ /
+COPY --from=framecap /framecap.so /opt/pixeline/
 RUN chmod +x /defaults/autostart /opt/pixeline/on-disconnect /custom-cont-init.d/50-certificate \
  && mv /opt/pixeline/keyboard.js /usr/share/selkies/web/ \
  && sed -i 's#</body>#<script src="keyboard.js"></script></body>#' /usr/share/selkies/web/index.html \

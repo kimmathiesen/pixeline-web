@@ -108,9 +108,12 @@ særlige behov står i `SPECIAL` i `launcher.py`, og spil der endnu ikke virker,
 - **Opdag rummet med Mik Mekanik:** kræver, at ISO'en til Pixeline - I det Vilde Westen også ligger i mappen,
   for spillet låner dens afspiller. Skriv et navn og tryk START. Afslut med værktøjskassen og STOP, ellers
   bliver intet gemt.
+- **Byg fly med Mulle Meck:** kræver filen `MULLEMEC.EXE` fra den tyske udgave (Flugzeuge bauen mit Willy
+  Werkel) i ISO-mappen. Den danske er kopibeskyttet og kan ikke starte her, men den tyske kan afspille den
+  danske disk, på dansk. Skriv et navn og tryk Retur. Afslut med værktøjskassen og STOP. Tryk på skiltets
+  øverste halvdel, for spillet reagerer ikke midt på bogstaverne.
 - **Ekstradele til Mulle Meck:** læg `.cst`-filerne i `.wine/drive_c/Levende/Mulle/Plugins` (biler) eller
   `Levende/Mullebad/Plugins` (både) i datamappen. Spillet henter dem og tømmer mappen ved næste start.
-- **I det Vilde Westen:** tryk OK til beskeden "Not enough memory available", så starter spillet.
 - **På bedstemors loft:** i introen skal man pumpe Pixeline op på loftet. Tryk hurtigt på håndtaget foran
   dørmanden, omkring 17 gange i træk. Holder man pause i over et sekund, synker hun ned igen.
 
@@ -121,7 +124,7 @@ særlige behov står i `SPECIAL` i `launcher.py`, og spil der endnu ikke virker,
 | `server.py` | Webserver: spilliste, afspillerside og spilfiler (tåler forkerte store/små bogstaver i stierne) |
 | `prepare.py` | Klargør en ISO: pakker ud, trækker startfilmen ud af .exe, retter Lingo-navne, små bogstaver |
 | `player/` | Den rettede DirPlayer. `dirplayer-pixeline.patch` viser ændringerne i forhold til v0.8.1 |
-| `wine/` | CD-skuffen: Dockerfile og spilmenuen (`launcher.py`, `covers.py` og `rummet.py` i `root/opt/pixeline/`) |
+| `wine/` | CD-skuffen: Dockerfile og spilmenuen (`launcher.py`, `covers.py` og `installers.py` i `root/opt/pixeline/`) |
 | `unraid/` | Unraid-templates og ikon |
 | `.github/workflows/build.yml` | Bygger og publicerer imaget til ghcr.io |
 | `.gitea/workflows/build.yml` | Samme til en Gitea med Actions-runner (bruges ikke lige nu) |

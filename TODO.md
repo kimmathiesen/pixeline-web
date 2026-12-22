@@ -6,14 +6,14 @@
 - [ ] Still to check on iOS: sound, the keyboard button, and that the menu is back after closing the page.
 - [x] **På bedstemors loft**: does not hang; the intro is a task. The lever in front of the doorman must be tapped about 17 times with less than a second between taps, or the platform sinks again (Intro3.dxr, read with DirPlayer). Tested 2026-12-22 under Wine: the loft and the dragon game work, with sound.
 - [ ] **Huset i eventyrskoven**: showed "Script Error. Continue?" once in the village, after a visit to the kitchen. "Yes" closes it and the game goes on. The same click did not bring it back.
-- [ ] **I det Vilde Westen**: playable as of 2026-12-22: tap OK in the error below and the game starts (2 of 2 tries; the menu, the office and the sheriff's room work, with sound). Left: get rid of the message, and "Slut" had not quit the game after 13 s. Earlier notes: under Wine it fails with "Not enough memory available for attempted operation" after it loads its .cxt files. These changes did not help: 16/24-bit colour, 640x480/800x600/1024x768, winxp/win98, running without a virtual desktop. The game uses the Xtras ZipXtra, ProgCopy, Multiusr and PMatic. Once Mesa OpenGL and PulseAudio were in place, the error message stopped appearing, but the screen stays black and the process sits idle.
+- [ ] **I det Vilde Westen**: works as of 2026-12-22. "Not enough memory available for attempted operation" came from Windows' TEMP folder lying on Unraid's user share; it is now `/tmp/wine` inside the container (`prepare()` in launcher.py). The start menu came up without the message, 1 of 1 tries with the data on the share. Left: "Slut" had not quit the game after 13 s.
 - [ ] **Lillebror**: clicking the "Afslut" door does not quit the game. Closing the page, or `wineserver -k`, still brings back the menu.
 
 ### Test round 2026-12-22
 
 Each game was started from the menu in a test container and clicked through its first scenes with xdotool, not in a browser.
 
-- Work: Syng leg og lær, For fulde sejl, I sommerhuset, Kong Gulerod, Fuld af fis og ballade, Hulen i træet, Huset i eventyrskoven, Lillebror, Skumlesens hævn, Mulle Meck, På bedstemors loft (pump the lever), I det Vilde Westen (tap OK first).
+- Work: Syng leg og lær, For fulde sejl, I sommerhuset, Kong Gulerod, Fuld af fis og ballade, Hulen i træet, Huset i eventyrskoven, Lillebror, Skumlesens hævn, Mulle Meck, På bedstemors loft (pump the lever), I det Vilde Westen.
 - Back at the menu after the game's own quit: Syng leg og lær, Fuld af fis og ballade. The others were not quit that way.
 - `on-disconnect` brings back the menu; Mulle Meck keeps running, as intended.
 - Sound was measured in all but Syng leg og lær and I sommerhuset.
@@ -33,12 +33,18 @@ All four are in /mnt/user/isos/pixeline and extracted to /config/games. The thre
   - It then goes black: Wine's 16-bit DIB.DRV fails (`CreateDC16 Failed to create HBITMAP over memory`, local heap full).
   - Probably a better fit for ScummVM, which supports Director 4.
 - [x] **Byg båd med Mulle Meck** (Director 6): works as of 2026-12-22. The exe must be named `MULLEBAD.EXE` in capitals, because its start script looks its own name up in a list. Saving, restarting and importing extra parts tested; no boat sailed yet.
-- [x] **Opdag rummet med Mik Mekanik** (Director 9): works from the menu as of 2026-12-22, see `rummet.py`.
+- [x] **Opdag rummet med Mik Mekanik** (Director 9): works from the menu as of 2026-12-22, see `installers.py`.
   - Only its start program `Mikrum.exe` is wrapped in SafeDisc. The films and casts are plain Director 9 files, so the unprotected projector from Pixeline - I det Vilde Westen plays them. The game is shown only when that disc is there too.
   - Tested in a clean container: install, name, sound, intro, launch pad, driving on the map, STOP, credits, back at the menu, and the saved name after a restart. Not tested: building and launching a rocket, and a real iPad.
   - Progress is written to `Scenes/Data.cst` by STOP in the toolbox, hence `keep=True`.
-- [ ] **Byg fly med Mulle Meck** (own engine, not Director): the game code itself, `MulleMeck.exe`, is encrypted by SafeDisc, so another player does not help. The installer also reports a CRC error in `sounds.up`.
-  - The German edition (archive.org `Flugzeuge_bauen_Willy_Werkel`) was published without SafeDisc: `SETUP/MULLEMEC.EXE`, 389,120 bytes. Its `data.up` and `map.up` are the same size as the Danish ones; speech is in `sounds.up` and texts in `strings.txt`. Not tried yet: that program with the Danish files.
+- [x] **Byg fly med Mulle Meck** (own engine, not Director): works from the menu as of 2026-12-22, see `fly()` in `installers.py`.
+  - The Danish `MulleMeck.exe` is encrypted by SafeDisc. The German edition (archive.org, `Flugzeuge_bauen_Willy_Werkel`) is not, and its engine files are identical, so its `MULLEMEC.EXE` plays the Danish data. It lies next to the ISOs, not in this repo; the game is hidden without it.
+  - `Data/User` and `Data/Save` must exist, or the game saves nothing and does not say so.
+  - It adds up mouse movements and sees a button only when the pointer moves: `pointer.py`. Without it short taps on the barn were ignored; with it 18 of 18 worked.
+  - Uncapped it draws 500 pictures a second: `framecap.c` holds it at 60. Wine's gdi renderer made the picture flicker black, so it is not used.
+  - The installer reports a CRC error in `sounds.up`, but the file's index is intact and the sound plays.
+  - Tested in a container: name, sound, barn, carrying parts out, STOP, back at the menu, and the saved name after a restart. Not tested: assembling and flying a plane, and a real iPad.
+  - In the middle of the STOP sign's letters a tap does nothing; the upper half works.
 - [x] **Byg bil med Mulle Meck** (Director, 32-bit): works from the menu as of 2026-12-22.
   - Tested: sound, typing a name, fetching parts and building a car that drives, the map, a visit to Skrottenborg, the diploma, quitting back to the menu, and the saved car after a restart.
   - The launcher recreates what the original installer lays out in `C:\Levende\Mulle`. Only `FILEIO.X32` goes in Xtras: with the other Xtras there, closing the diploma gives "XLib file not found".

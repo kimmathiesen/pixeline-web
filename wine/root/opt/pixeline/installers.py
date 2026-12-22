@@ -1,9 +1,6 @@
-"""Installs Opdag rummet med Mik Mekanik without its own start program.
-
-Mikrum.exe on the disc is wrapped in SafeDisc, which does not run under Wine. The game itself is
-plain Director 9 films and casts, and any Director 9 projector can play them. The one from
-Pixeline - I det Vilde Westen is not protected; it opens `Scenes\\00` at the marker `splash`, so the
-game's films go in Scenes and its menu film becomes 00.dxr, with that marker added."""
+"""Installs the games whose own program is wrapped in SafeDisc, which does not run under Wine.
+Each one gets an unprotected program that can play its files. The program is copied last, since
+its presence marks a finished install."""
 import glob, os, shutil, struct, subprocess, tempfile
 
 
@@ -36,8 +33,15 @@ def add_marker(source, target, frame, name):
         f.write(film)
 
 
-def install(disc, player_disc, exe):
-    """Lay the game out around `exe`, which is copied last: it marks a finished install."""
+def unpack_cab(disc, group, folder):
+    subprocess.run(['unshield', '-d', folder, '-g', group, 'x', os.path.join(disc, 'data1.cab')],
+                   check=True, stdout=subprocess.DEVNULL)
+
+
+def rummet(disc, player_disc, exe):
+    """Opdag rummet med Mik Mekanik is plain Director 9 films and casts, which any Director 9
+    projector can play. The one from Pixeline - I det Vilde Westen opens `Scenes\\00` at the marker
+    `splash`, so the films go in Scenes and the menu film becomes 00.dxr, with that marker added."""
     folder = os.path.dirname(exe)
     scenes = os.path.join(folder, 'Scenes')
     player = glob.glob(os.path.join(player_disc, '*', 'Pixeline 9 DK.exe'))[0]
@@ -50,8 +54,29 @@ def install(disc, player_disc, exe):
     os.makedirs(os.path.join(scenes, 'Plugins'), exist_ok=True)
     shutil.copy(os.path.join(disc, 'ToHD/Data/Mulle.vst'), scenes)
     with tempfile.TemporaryDirectory() as tmp:
-        subprocess.run(['unshield', '-d', tmp, '-g', 'App Executables', 'x', os.path.join(disc, 'data1.cab')],
-                       check=True, stdout=subprocess.DEVNULL)
+        unpack_cab(disc, 'App Executables', tmp)
         shutil.copy(glob.glob(tmp + '/**/Data.cst', recursive=True)[0], scenes)
     add_marker(os.path.join(scenes, 'LbMenu.dxr'), os.path.join(scenes, '00.dxr'), 1, b'splash')
     shutil.copy(player, exe)
+
+
+def fly(disc, program, exe):
+    """Byg fly med Mulle Meck: the German edition was published without SafeDisc, and the rest of
+    its engine is the same, file for file. Its program plays the Danish disc's data."""
+    folder = os.path.dirname(exe)
+    with tempfile.TemporaryDirectory() as tmp:
+        unpack_cab(disc, 'System Files', tmp)
+        shutil.copytree(os.path.join(tmp, 'System_Files'), folder, dirs_exist_ok=True,
+                        ignore=shutil.ignore_patterns('*.exe'), copy_function=shutil.copyfile)
+    for name in ('data.up', 'map.up', 'sounds.up'):  # half a gigabyte: point at the unpacked disc
+        link = os.path.join(folder, name)
+        if not os.path.lexists(link):
+            os.symlink(os.path.join(disc, name), link)
+    for name in ('User', 'Save'):  # without these the game silently saves nothing
+        os.makedirs(os.path.join(folder, 'Data', name), exist_ok=True)
+    config = os.path.join(folder, 'config.ini')
+    with open(config, encoding='latin1') as f:
+        text = f.read()
+    with open(config, 'w', encoding='latin1') as f:  # skip the question about 3D graphics
+        f.write(text.replace('setupwindow true', 'setupwindow false').replace('gtDirect3d', 'gtSoftware'))
+    shutil.copy(program, exe)

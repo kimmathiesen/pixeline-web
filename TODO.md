@@ -9,6 +9,21 @@
 - [ ] **I det Vilde Westen**: works as of 2026-12-22. "Not enough memory available for attempted operation" came from Windows' TEMP folder lying on Unraid's user share; it is now `/tmp/wine` inside the container (`prepare()` in launcher.py). The start menu came up without the message, 1 of 1 tries with the data on the share. Left: "Slut" had not quit the game after 13 s.
 - [ ] **Lillebror**: clicking the "Afslut" door does not quit the game. Closing the page, or `wineserver -k`, still brings back the menu.
 
+### New series, night of 2026-12-23
+
+Started from the menu in test containers, first scenes only, with xdotool; the page itself in a desktop browser that emulates touch. Nothing on a real iPad.
+
+- Work, **Magnus og Myggen**: De alfabetiske lege, Den store legedag, Den store skattejagt, Hold da helt ferie, I Afrika, I Australien, I Sydamerika, Jeg vil læse 1, Midnatsmysteriet, Mysteriet om det talende solur, På skattesjov, Quizkampen, Quizkampen 2, Skumlesens skygge, Talbutikken, and the Superstarter editions of Leg og lær and Mollys musikmaskine.
+- Work, others: **Silke** Hønsefødder og gulerødder; **Kaj og Andrea** På bondegården, I højeste gear, Prinsessens efterfølger; **Bamse** Bamses cirkus, Bamses julerejse, Bamses allerskønneste spillerum, Spil og leg; **Rasmus Klump** Fnullers isbod, Som landpost (first start: Danish flag, Nej, second "Klik her"); **Flunkerne** Kaos og Kalypso, På månen, Superskurke; **Pixeline** Stjernestøv, Drager over Pixieland, Skolestart.
+- Copy-protected, left out by `installers.protection()`: Mollys musikmaskine (original), Pixeline Hotel Skrottenborg, i Pixieland, Magi i Pixieland, Skolehjælp Matematik 2 and Engelsk 2 (SafeDisc); Silke Der bor en bager and Mæh, Flunkerne Pirater (StarForce); Rasmus Klump Holder fødselsdag (CD-Cops). Silke Kan du klokken is SecuROM, which leaves no file to recognise, so it is in `HIDDEN`.
+- [ ] **Pixeline Jungleskatten**: its .msi wants DirectX and the Visual C++ runtime installed first (action `AI_VerifyPrereq`).
+- [ ] **Pixeline Syng og leg**: refuses to run in more than 256 colours; an 8-bit Xephyr screen gives wrong colours and the same message.
+- [ ] **Bamse og sørøverskatten**: Setup Factory installer in Swedish that stops at its licence page.
+- [ ] **Rasmus Klump 3 spil på én cd**: its program is called Start.exe, which Wine takes for its own. Two of the three games work from their own discs.
+- [ ] **Jeg vil læse 2**: damaged rip, the installer's cabinet cannot be read.
+- [ ] **Den store skattejagt**: once stopped answering in the salon for minutes; a second run got past it. Opening and closing the bag gave wrong colours until the next room.
+- [ ] Ignored taps (Quizkampen, På skattesjov, solur, alfabetiske lege) were seen with a 10 ms click. A tap is now 130 ms and the pointer arrives first; confirmed in Talbutikken, not repeated in the others.
+
 ### Test round 2026-12-22
 
 Each game was started from the menu in a test container and clicked through its first scenes with xdotool, not in a browser.

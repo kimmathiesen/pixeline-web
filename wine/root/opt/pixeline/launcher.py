@@ -70,8 +70,11 @@ SPECIAL = {
 # of them refuse to install under "Windows NT".
 SETUP_PROGRAMS = ['setup.exe', 'ikernel.exe', '_ins5576._mp', '_ins5176._mp', '_ins0576._mp',
                   '_ins0432._mp', 'idriver.exe', 'idrivert.exe']
-# Discs that do not run under Wine yet (see TODO.md); kept out of the menu.
-HIDDEN = {'thomas-og-tim', 'thomas-og-tim-2', 'magnus-myggen-leg-og-laer'}
+# Discs that do not run under Wine yet (see TODO.md); kept out of the menu. Copy-protected ones are
+# left out by installers.protection().
+HIDDEN = {'silke-kan-du-klokken', 'pixeline-syng-og-leg', 'pixeline-jungleskatten',
+          'bamse-og-soeroeverskatten', 'rasmus-klump-3-spil-paa-n-cd',
+          'thomas-og-tim', 'thomas-og-tim-2', 'magnus-myggen-leg-og-laer'}
 
 
 # With more games than fit on one page, the menu opens with one card per series: (its name, what
@@ -247,6 +250,8 @@ class Launcher:
                 continue
             if cfg:
                 games.append((title_of(iso), dict(cfg, slug=slug, disc=dest, iso=disc)))
+            elif (lock := installers.protection(dest)):
+                print(f'{iso}: kopibeskyttet med {lock}, kan kun spilles fra den rigtige disk', flush=True)
             elif (exe := find_exe(dest)):
                 games.append((title_of(iso), dict(exe=exe, slug=slug, disc=dest, iso=disc)))
             elif installers.setup_program(dest):  # the game is inside its installer, which runs at the first tap

@@ -94,10 +94,14 @@ særlige behov står i `SPECIAL` i `launcher.py`, og spil der endnu ikke virker,
   gemmer dog i deres egen mappe under `spil`, så tag backup af begge. Appdata-mappen og imaget
   (`pixeline-web-wine`) har beholdt deres gamle navne.
 - **Som app på iPad:** åbn siden i Safari, tryk på dele-knappen, og vælg **Føj til hjemmeskærm**. Så får den eget
-  ikon og åbner i fuld skærm. Hold iPad'en på langs. Spil i 640×480 forstørres, så de fylder hele skærmen.
+  ikon og åbner i fuld skærm. Hold iPad'en på langs. Spil i 640×480 og 800×600 forstørres, så de fylder hele skærmen. Kræver et spil 1024×768,
+  opdager CD-skuffen det første gang og starter det igen i den størrelse.
 - **Nye spil:** læg diskens fil i ISO-mappen, og genstart containeren. `.iso`, `.bin`, `.img` og `.mdf` kan bruges,
   og filnavnet bliver titlen. Skriv helst `Serie - Titel.iso`: når der er flere end 12 spil, viser menuen en flise
-  pr. serie. Ligger spillet i en InstallShield-installation, kører den af sig selv ved første tryk. Vent bare.
+  pr. serie. Skal spillet installeres, sker det af sig selv ved første tryk (InstallShield, Inno Setup og
+  Windows Installer). Vent bare; det tager fra et halvt til et par minutter.
+- **Kopibeskyttede diske** (SafeDisc, CD-Cops, StarForce, SecuROM) kan ikke starte fra en fil og bliver derfor udeladt af
+  menuen. Mangler et spil, er det som regel derfor.
 - **Tilbage til menuen:** brug helst spillets egen "Slut"-knap, for nogle spil gemmer kun der. Ellers tryk på knappen
   ☰ øverst til højre og **Menu**.
 - **Pause:** låses iPad'en, eller lukkes siden, venter spillet i 10 minutter og fortsætter, hvor man slap. Derefter
@@ -105,7 +109,8 @@ særlige behov står i `SPECIAL` i `launcher.py`, og spil der endnu ikke virker,
 - **Billeder i menuen:** ligger i `/mnt/user/appdata/pixeline-wine/covers` som `<spil>.png` eller `.jpg`, hvor
   navnet er det samme som spillets mappe under `spil`. Et spil uden billede får selv et skærmbillede,
   første gang det spilles. Billederne er spillenes egen grafik og følger derfor ikke med imaget.
-- **Tastatur:** på touchskærme åbner ☰ og **Tastatur** skærmtastaturet.
+- **Tastatur:** på touchskærme åbner ☰ og **Tastatur** skærmtastaturet. **Piletaster** viser pile og mellemrum på
+  skærmen til de spil, der styres sådan, fx båden i Den store legedag. Tryk igen for at skjule dem.
 - **Skumlesens hævn** skal installeres første gang, du trykker på den. Klik igennem installationen
   og fjern fluebenet ved DirectX 6.1. Når installationen er færdig, starter spillet af sig selv.
 - **Byg bil med Mulle Meck:** tryk OK til beskeden om 256 farver. Skriv et navn og tryk Retur.

@@ -130,6 +130,18 @@ def command(setup):
     return [name, '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'] if is_inno(setup) else [name]
 
 
+def protection(disc):
+    """The copy protection that keeps the game from running from an image of its disc, or None."""
+    marks = {'secdrv.sys': 'SafeDisc', '00000001.tmp': 'SafeDisc', 'cdcops.dll': 'CD-Cops', 'protect.exe': 'StarForce'}
+    for folder, dirs, files in os.walk(disc):
+        if folder.count(os.sep) - disc.count(os.sep) >= 1:
+            dirs[:] = []
+        for f in files:
+            if f.lower() in marks:
+                return marks[f.lower()]
+    return None
+
+
 def autorun(disc):
     """The program the disc itself starts when it is put in, unless that is a helper such as an installer."""
     try:

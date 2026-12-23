@@ -294,12 +294,15 @@ class Player:
     def auto_setup(self, disc):
         """Run the disc's own installer and answer every question with its default (Enter). Some
         games only count as bought, not as a trial, when their installer has run. One that is still
-        there after five minutes is ended, unless it is busy writing files."""
+        there after five minutes is ended, unless it is busy writing files. So is one that has put a
+        program in place and then does nothing for 40 s: some end with a window that offers to play."""
         setup = installers.setup_program(disc)
         if not setup:
             return
         names = prefixes.SETUP_PROGRAMS + ['msiexec.exe', os.path.basename(setup)]
         self.start(installers.command(setup), os.path.dirname(setup), LARGE)
+        c = prefixes.drive_c(self.prefix)
+        before = set(installers.programs(c))
         started, seen, gone = time.time(), False, 0
         amount, busy = 0, started
         while (time.time() - started < 300 or time.time() - busy < 30) and gone < 3 and not self.quit.is_set():
@@ -308,6 +311,8 @@ class Player:
             now = written(running)
             if abs(now - amount) > 1 << 20:  # less than that is only talk with Wine
                 amount, busy = now, time.time()
+            if time.time() - busy > 40 and set(installers.programs(c)) - before:
+                break
             seen = seen or running
             gone = 0 if running or (not seen and time.time() - started < 60) else gone + 1
             if running:

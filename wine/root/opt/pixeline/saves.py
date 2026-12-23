@@ -4,8 +4,8 @@ prefix, and some in the folder of their disc in /config/games. All players share
 a player's game has written there is swapped when another one plays it.
 
 /config/saves/<player>/<slug>/<time>.json lists the files of one copy, and blobs/ beside it holds each
-different file once, by its SHA-1. The first player, who has no name, is called NOBODY there."""
-import hashlib, json, os, re, shutil, subprocess, threading, time
+different file once, compressed, by its SHA-1. The first player, who has no name, is called NOBODY there."""
+import gzip, hashlib, json, os, re, shutil, subprocess, threading, time
 import prefixes
 
 HOME = '/config/saves'
@@ -113,7 +113,7 @@ def take(slug, who, prefix, disc):
             path = os.path.join(blobs, name)
             if not os.path.exists(path):
                 with open(path + '.part', 'wb') as f:
-                    f.write(data)
+                    f.write(gzip.compress(data, 6))
                 os.replace(path + '.part', path)
             return name
 
@@ -170,11 +170,16 @@ def tidy(slug, who):
 
 # --- putting files back -------------------------------------------------------------------------
 
+def content_to(blobs, name, path):
+    with gzip.open(os.path.join(blobs, name)) as blob, open(path, 'wb') as f:
+        shutil.copyfileobj(blob, f)
+
+
 def put(blobs, top, rel, file):
     name, _, mtime = file
     path = os.path.join(top, rel)
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    shutil.copyfile(os.path.join(blobs, name), path + '.cd-part')
+    content_to(blobs, name, path + '.cd-part')
     os.utime(path + '.cd-part', ns=(mtime, mtime))
     os.replace(path + '.cd-part', path)
 
@@ -236,7 +241,7 @@ def restore(slug, who, when, disc, iso):
         for rel, file in old['prefix'].items():
             put(blobs, c, rel, file)
         for name, blob in old['registry'].items():
-            shutil.copyfile(os.path.join(blobs, blob), os.path.join(prefix, name))
+            content_to(blobs, blob, os.path.join(prefix, name))
         if holder(slug) == who:
             put_disc(slug, who, disc, iso, old['disc'])
         write(slug, who, old)  # the newest copy is what insert() puts in the disc's folder

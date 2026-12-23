@@ -1,4 +1,4 @@
-"""One Wine environment (prefix) per game, in /config/wine/<slug>. A game's install, registry and
+"""One Wine environment (prefix) per game and player, in /config/wine/<slug> or <slug>@<player>. A game's install, registry and
 saved games touch no other game, and deleting its folder makes it as new.
 
 They are copies of a template made at the first start. Most of a prefix is Wine's own programs and
@@ -6,7 +6,7 @@ libraries (1.4 GB); in the template those are links to the ones in the image, so
 
 Until 2026-12-23 all games shared /config/.wine. A game that was there already gets its files,
 registry and saved games from it the first time it is started here. The old folder is only read."""
-import filecmp, glob, hashlib, json, os, shutil, subprocess
+import filecmp, glob, hashlib, json, os, shutil, signal, subprocess, time
 import discs
 
 HOME = '/config/wine'
@@ -26,8 +26,8 @@ SETUP_PROGRAMS = ['setup.exe', 'ikernel.exe', '_ins5576._mp', '_ins5176._mp', '_
                   '_ins0432._mp', 'idriver.exe', 'idrivert.exe']
 
 
-def path(slug):
-    return os.path.join(HOME, slug)
+def path(slug, who=''):
+    return os.path.join(HOME, f'{slug}@{who}' if who else slug)
 
 
 def drive_c(prefix):
@@ -37,6 +37,45 @@ def drive_c(prefix):
 def run(prefix, *command, **more):
     return subprocess.run(command, env=dict(ENV, WINEPREFIX=prefix, **more), stdout=subprocess.DEVNULL,
                           stderr=subprocess.DEVNULL)
+
+
+def members(prefix):
+    """The processes that run in this prefix, with whether each is Wine's server."""
+    found, mark = [], b'\0WINEPREFIX=' + os.fsencode(prefix) + b'\0'
+    for pid in filter(str.isdigit, os.listdir('/proc')):
+        try:
+            with open(f'/proc/{pid}/environ', 'rb') as f:
+                if mark not in b'\0' + f.read() + b'\0':
+                    continue
+            with open(f'/proc/{pid}/comm') as f:
+                found.append((int(pid), f.read().startswith('wineserver')))
+        except OSError:  # gone already, or another user's
+            pass
+    return found
+
+
+def signal_all(prefix, what, server_first):
+    done = set()
+    for _ in range(5):  # one may have started another meanwhile
+        new = [m for m in members(prefix) if m not in done]
+        if not new:
+            return
+        for pid, server in sorted(new, key=lambda m: m[1] != server_first):
+            try:
+                os.kill(pid, what)
+            except ProcessLookupError:
+                pass
+        done.update(new)
+        time.sleep(0.05)
+
+
+def freeze(prefix):
+    """Stop a game where it is. It takes no processor time, only its memory, until thaw()."""
+    signal_all(prefix, signal.SIGSTOP, server_first=False)
+
+
+def thaw(prefix):
+    signal_all(prefix, signal.SIGCONT, server_first=True)
 
 
 def prepare():
@@ -89,13 +128,13 @@ def link_wine_files(prefix):
                 os.symlink(original, file)
 
 
-def create(game):
+def create(game, who=''):
     """A new prefix for this game. It is called <slug>.new until keep(), so that one that was not
     finished is never played."""
-    new = path(game['slug']) + '.new'
+    new = path(game['slug'], who) + '.new'
     shutil.rmtree(new, ignore_errors=True)
-    subprocess.run(['cp', '-a', TEMPLATE, new], check=True)
-    exe = from_old(game, new)
+    subprocess.run(['cp', '-a', '--reflink=auto', TEMPLATE, new], check=True)
+    exe = None if who else from_old(game, new)  # the old saved games are nobody else's
     if exe:
         write(os.path.join(new, NOTE), exe)
     return new

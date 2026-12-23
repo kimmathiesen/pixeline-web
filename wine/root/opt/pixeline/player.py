@@ -2,11 +2,12 @@
 and notices when it is over. `state` is the one place that says what is going on; the page asks
 for it (see launcher.py) and shows the menu, a waiting picture or the stream."""
 import glob, os, re, shutil, subprocess, threading, time, traceback
-import covers, discs, installers, prefixes, screen
+import covers, discs, installers, players, prefixes, saves, screen
 
 SIZE = '800x600'
 LARGE = '1024x768'  # the whole screen, for the games that need it
-LEAVE_SECONDS = float(os.environ.get('LEAVE_SECONDS') or 600)
+PAUSE_SECONDS = float(os.environ.get('PAUSE_SECONDS') or 15)  # so long after the page is closed the game is frozen
+LEAVE_SECONDS = float(os.environ.get('LEAVE_SECONDS') or 3 * 86400)  # and so long after, it is ended
 
 
 class Stopped(Exception):
@@ -46,10 +47,13 @@ class Player:
     def __init__(self, stage):
         self.stage = stage  # function(size) that returns an X window for the game, see launcher.py
         self.lock = threading.Lock()
-        # state: menu, installing, starting, setup (an installer the player clicks through), playing
-        self.state = dict(state='menu', slug=None, title=None, error=None, size=SIZE)
-        self.quit, self.leaving = threading.Event(), None
-        self.game = self.prefix = self.xephyr = self.fitting = None
+        # state: menu, installing, starting, setup (an installer the player clicks through), playing,
+        # paused (the menu is shown, and the game waits)
+        self.state = dict(state='menu', slug=None, title=None, who='', error=None, size=SIZE)
+        self.quit, self.away = threading.Event(), None  # away: since when no page is open
+        self.ice, self.frozen = threading.RLock(), False
+        self.game = self.next = self.prefix = self.xephyr = self.fitting = None
+        threading.Thread(target=self.watch_away, daemon=True).start()
 
     def tell(self, **news):
         with self.lock:
@@ -57,47 +61,115 @@ class Player:
 
     # --- what the page asks for ---
 
-    def play(self, game):
-        """Start a game; False if one is running already."""
+    def play(self, game, who=''):
+        """Start a game, in place of one on pause; False if one is running already."""
         with self.lock:
-            if self.state['state'] != 'menu':
+            now = self.state['state']
+            same = (self.state['slug'], self.state['who']) == (game['slug'], who)
+            if now == 'menu':
+                self.begin(game, who)
+                threading.Thread(target=self.run, daemon=True).start()
+                return True
+            if now != 'paused' or self.quit.is_set():
                 return False
-            self.state = dict(state='starting', slug=game['slug'], title=game['title'], error=None, size=SIZE)
-            self.game = game
-            self.quit.clear()
-        threading.Thread(target=self.run, args=(game,), daemon=True).start()
+            if not same:
+                self.next = game, who
+        if same:
+            return self.resume()
+        self.stop()
+        return True
+
+    def begin(self, game, who):
+        """(with the lock)"""
+        self.state = dict(state='starting', slug=game['slug'], title=game['title'], who=who, error=None, size=SIZE)
+        self.game, self.next = game, None
+        self.quit.clear()
+
+    def pause(self):
+        """Show the menu, and let the game wait. False if there is none that can."""
+        with self.ice:
+            if self.state['state'] != 'playing' or self.quit.is_set():
+                return False
+            self.freeze()
+            self.tell(state='paused')
+        return True
+
+    def resume(self):
+        with self.ice:
+            if self.state['state'] != 'paused' or self.quit.is_set():
+                return False
+            self.tell(state='playing')
+            self.thaw()
         return True
 
     def stop(self):
         """End the game, whatever it is doing. It is over when the state is `menu` again."""
         if self.state['state'] != 'menu':
-            self.quit.set()
+            with self.ice:
+                self.quit.set()
             self.kill()
 
     def left(self):
         """The page was closed. A tablet that locks, or a quick look at another app, does that too, so
-        the game waits a while. Games that would lose the player's progress (keep) stay."""
-        self.came()
-        self.leaving = threading.Timer(LEAVE_SECONDS, self.leave)
-        self.leaving.daemon = True
-        self.leaving.start()
+        the game is frozen until someone is back. After some days it is ended, but for those that
+        would lose the player's progress (keep)."""
+        self.away = time.time()
 
     def came(self):
-        if self.leaving:
-            self.leaving.cancel()
-            self.leaving = None
+        with self.ice:
+            self.away = None
+            if self.state['state'] == 'playing':
+                self.thaw()
 
-    def leave(self):
-        if not (self.state['state'] == 'playing' and self.game.get('keep')):
-            self.stop()
+    def watch_away(self):
+        while True:
+            time.sleep(2)
+            away = self.away
+            if away is None or self.state['state'] == 'menu':
+                continue
+            if time.time() - away > PAUSE_SECONDS and self.state['state'] == 'playing':
+                with self.ice:
+                    if self.away is not None and not self.quit.is_set():
+                        self.freeze()
+            if time.time() - away > LEAVE_SECONDS and not (
+                    self.state['state'] in ('playing', 'paused') and self.game.get('keep')):
+                self.stop()
+
+    def freeze(self):
+        """(with ice) A copy of the saved games is taken too: the container may stop before the game does."""
+        if self.prefix and not self.frozen:
+            prefixes.freeze(self.prefix)
+            self.frozen = True
+            threading.Thread(target=self.copy_saves, args=(self.game, self.state['who'], self.prefix), daemon=True).start()
+
+    def thaw(self):
+        if self.frozen:
+            prefixes.thaw(self.prefix)
+            self.frozen = False
+
+    @staticmethod
+    def copy_saves(game, who, prefix):
+        try:
+            saves.take(game['slug'], who, prefix, game['disc'])
+        except Exception:  # the game matters more than the copy
+            traceback.print_exc()
 
     # --- the game ---
 
-    def run(self, game):
-        """Play the game; whatever happens, end at the menu."""
-        error = None
+    def run(self):
+        """Play the game, and the one chosen while it was on pause; whatever happens, end at the menu."""
+        while True:
+            error = self.run_one(self.game, self.state['who'])
+            with self.lock:
+                if not self.next:
+                    self.state = dict(self.state, state='menu', slug=None, title=None, who='', error=error)
+                    return
+                self.begin(*self.next)
+
+    def run_one(self, game, who):
+        error, home = None, prefixes.path(game['slug'], who)
         try:
-            self.play_through(game)
+            self.play_through(game, who)
         except Stopped:
             pass
         except Exception as e:
@@ -108,28 +180,36 @@ class Player:
             try:
                 self.kill()
                 self.close_display()
-                if os.path.isdir(prefixes.path(game['slug']) + '.new'):
-                    prefixes.run(self.prefix, 'wineserver', '-w')
-                    shutil.rmtree(prefixes.path(game['slug']) + '.new', ignore_errors=True)
+                if self.prefix:
+                    prefixes.run(self.prefix, 'wineserver', '-w')  # it writes the registry last
+                if os.path.isdir(home + '.new'):
+                    shutil.rmtree(home + '.new', ignore_errors=True)
+                elif self.prefix == home:
+                    self.copy_saves(game, who, home)
             finally:
-                self.prefix = None
-                self.tell(state='menu', slug=None, title=None, error=None if self.quit.is_set() else error)
+                self.prefix, self.frozen = None, False
+        return None if self.quit.is_set() else error
 
     def kill(self):
         if self.prefix:
+            with self.ice:
+                self.thaw()
             prefixes.run(self.prefix, 'wineserver', '-k')
 
     def check(self):
         if self.quit.is_set():
             raise Stopped
 
-    def play_through(self, game):
+    def play_through(self, game, who):
         large = os.path.join(discs.GAMES, game['slug'] + '.large')
         depth, size = game.get('depth', 16), game.get('size', LARGE if os.path.exists(large) else SIZE)
-        home = prefixes.path(game['slug'])
+        home = prefixes.path(game['slug'], who)
+        saves.insert(game['slug'], who, game['disc'], game['iso'])
         if not os.path.isdir(home):
-            self.first_time(game, depth)
+            self.first_time(game, who, depth)
         self.prefix = home
+        self.copy_saves(game, who, home)  # as it was before; also what the last time left if the power went
+        players.played(who, game['slug'])
         self.insert_disc(game)
         exe = game['exe'] if os.path.isabs(game.get('exe', '')) else prefixes.installed(home)
         if not exe or not os.path.isfile(exe):
@@ -158,10 +238,10 @@ class Player:
             prefixes.run(home, 'wineserver', '-w')
             size = LARGE
 
-    def first_time(self, game, depth):
+    def first_time(self, game, who, depth):
         """Make the game's own prefix, and install the game in it if it is not played from the disc."""
         self.tell(state='installing')
-        self.prefix = new = prefixes.create(game)
+        self.prefix = new = prefixes.create(game, who)
         self.check()
         if not os.path.isabs(game.get('exe', '')) and not prefixes.installed(new):
             self.insert_disc(game)

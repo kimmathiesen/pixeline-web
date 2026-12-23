@@ -62,12 +62,14 @@ async def serve(reader, writer):
             path = head.split(b' ', 2)[1].split(b'?')[0] if head.count(b' ') > 1 else b''
             if not path.startswith(b'/cd/'):
                 break
-            if path in PRIVATE or int(header(head, b'Content-Length') or 0) or header(head, b'Transfer-Encoding'):
+            size = int(header(head, b'Content-Length') or 0)
+            if path in PRIVATE or not 0 <= size <= 4096 or header(head, b'Transfer-Encoding'):
                 writer.write(answer(b'403 Forbidden'))
                 return await writer.drain()
+            body = await asyncio.wait_for(reader.readexactly(size), 10)
             from_menu, to_menu = await asyncio.open_connection('127.0.0.1', MENU)
             try:
-                to_menu.write(head)
+                to_menu.write(head + body)
                 reply = await asyncio.wait_for(from_menu.readuntil(b'\r\n\r\n'), 30)
                 writer.write(reply + await from_menu.readexactly(int(header(reply, b'Content-Length') or 0)))
                 await writer.drain()

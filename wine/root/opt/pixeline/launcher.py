@@ -1,10 +1,10 @@
 """The program in the Selkies stream. The menu itself is a web page (web/app.js); this gives it the list
 of games, starts and ends them when it asks, and holds the black window they are shown in. It
 answers on 127.0.0.1 only; front.py passes the page's requests on."""
-import json, os, re, threading, traceback
+import json, os, re, threading, traceback, urllib.parse
 import tkinter as tk
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-import covers, discs, player, prefixes
+import covers, discs, player, players, prefixes, saves
 
 PORT = 3002
 
@@ -65,8 +65,7 @@ class Menu:
         def card(name, game):
             picture = covers.picture_file(game['slug'])
             return dict(slug=game['slug'], name=name, title=game['title'],
-                        cover=int(os.path.getmtime(picture)) if picture else None,
-                        new=not os.path.isabs(game.get('exe', '')) and not os.path.isdir(prefixes.path(game['slug'])))
+                        cover=int(os.path.getmtime(picture)) if picture else None)
         return [dict(name=name, games=[card(*g) for g in games]) for name, games in discs.menu(self.games)]
 
 
@@ -89,9 +88,16 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = self.path.split('?')[0]
         if path == '/cd/state':
-            return self.answer(200, dict(self.player.state, version=self.menu.version, message=self.menu.message))
+            return self.answer(200, dict(self.player.state, version=self.menu.version, message=self.menu.message,
+                                         players=players.version))
         if path == '/cd/games':
             return self.answer(200, dict(version=self.menu.version, series=self.menu.list()))
+        if path == '/cd/players':
+            return self.answer(200, dict(players.read(), version=players.version))
+        if path == '/cd/saves':  # {slug: [time, ...]} of a player's games
+            who = urllib.parse.parse_qs(self.path.partition('?')[2]).get('who', [''])[0]
+            return self.answer(200, {slug: found for slug in self.menu.games if (found := saves.times(slug, who))}
+                               if players.exists(who) else {})
         cover = re.fullmatch(r'/cd/cover/([a-z0-9-]+)', path)
         picture = cover and covers.picture_file(cover[1])
         if picture:
@@ -107,13 +113,42 @@ class Handler(BaseHTTPRequestHandler):
             return self.answer(200, {})
         if not self.headers.get('X-CD-Skuffen'):
             return self.answer(403, {})
+        try:
+            sent = json.loads(self.rfile.read(int(self.headers.get('Content-Length') or 0)) or '{}')
+            who, slug = str(sent.get('who', '')), str(sent.get('slug', ''))
+        except (ValueError, AttributeError):
+            return self.answer(400, {})
+        if self.path.startswith('/cd/play/'):
+            slug = self.path[9:]
+        game = self.menu.games.get(slug)
+        if not players.exists(who) or slug and not game:
+            return self.answer(404, {})
         if self.path == '/cd/stop':
             self.player.stop()
-            return self.answer(200, {})
-        if self.path.startswith('/cd/play/'):
-            game = self.menu.games.get(self.path[9:])
-            return self.answer(404 if not game else 200 if self.player.play(game) else 409, {})
-        self.answer(404, {})
+        elif self.path in ('/cd/pause', '/cd/resume'):
+            if not getattr(self.player, self.path[4:])():
+                return self.answer(409, {})
+        elif self.path == '/cd/players/add':
+            new = players.add(sent.get('name', ''))
+            return self.answer(200 if new else 409, dict(id=new))
+        elif self.path == '/cd/players/remove' and who:
+            if self.player.state['who'] == who:  # playing, or on pause
+                return self.answer(409, {})
+            players.remove(who)
+        elif not game:
+            return self.answer(404, {})
+        elif self.path.startswith('/cd/play/'):
+            if not self.player.play(game, who):
+                return self.answer(409, {})
+        elif self.path == '/cd/favourite':
+            players.favourite(who, slug, bool(sent.get('on')))
+        elif self.path == '/cd/restore':
+            busy = self.player.state  # not while the game's files are in use, by any player
+            if busy['slug'] == slug or not saves.restore(slug, who, str(sent.get('time')), game['disc'], game['iso']):
+                return self.answer(409, {})
+        else:
+            return self.answer(404, {})
+        self.answer(200, {})
 
 
 if __name__ == '__main__':

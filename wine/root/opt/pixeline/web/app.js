@@ -15,7 +15,8 @@
     #cd-ask > div { width: min(440px, calc(100% - 32px)); }
     #cd-ask p { margin: 0; padding: 22px 20px 4px; font-size: 18px; }
     #cd-ask .row { display: flex; gap: 12px; justify-content: center; padding: 18px; }
-    #cd-ask .row button { min-width: 130px; min-height: 46px; padding: 0 16px; }
+    #cd-ask .row { flex-wrap: wrap; }
+    #cd-ask .row button { min-width: 120px; min-height: 46px; padding: 0 16px; }
     .cd-keys { position: fixed; bottom: 10px; z-index: 2999; display: none; gap: 6px; opacity: .6; }
     .cd-pad .cd-keys { display: grid; }
     #cd-arrows { right: 10px; grid-template: "a u b" 60px "l d r" 60px / 60px 60px 60px; }
@@ -45,14 +46,10 @@
     new KeyboardEvent(type, { key, code, keyCode, which: keyCode, bubbles: true, cancelable: true }));
   const ask = () => {
     close();
-    const box = Object.assign(document.createElement('div'), { id: 'cd-ask' });
-    box.innerHTML = '<div class="cd-window" role="dialog" aria-modal="true"><div class="bar">Tilbage til menuen?</div>' +
-      '<p>Nogle spil gemmer kun, når de sluttes med deres egen STOP- eller Slut-knap.</p>' +
-      '<div class="row"></div></div>';
-    const done = () => box.remove();
-    box.querySelector('.row').append(button('Bliv her', 'Bliv her', done, 'cd-raised'),
-      button('Til menuen', 'Til menuen', () => { done(); cdMenu.stop(); }, 'cd-raised'));
-    document.body.append(box);
+    const leave = ['Luk spillet', cdMenu.stop], stay = ['Bliv her'];
+    if (cdMenu.canPause()) cdMenu.ask('Tilbage til menuen?', 'På pause venter spillet, præcis hvor I er. Lukkes det, er det kun det, der er gemt i spillet, som er der næste gang.',
+      stay, leave, ['Pause', cdMenu.pause]);
+    else cdMenu.ask('Tilbage til menuen?', 'Installationen stoppes og begynder forfra næste gang.', stay, leave);
   };
 
   // Selkies has its own keyboard button, but only together with its whole sidebar, which is hidden.

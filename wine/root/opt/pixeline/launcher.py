@@ -1,7 +1,7 @@
 """Game picker shown in the Selkies stream. Unpacks the ISOs from /isos into /config/games the
 first time, then starts the chosen game under Wine on its own 16-bit Xephyr screen and comes
 back when the game quits."""
-import ctypes, glob, os, re, shutil, subprocess, threading, time
+import ctypes, glob, os, re, shutil, subprocess, threading, time, traceback
 import tkinter as tk
 from PIL import ImageTk
 import covers, installers, screen
@@ -15,6 +15,7 @@ WINE_ENV = dict(os.environ, WINEPREFIX='/config/.wine', WINEDEBUG='-all',
                 WINEDLLOVERRIDES='mscoree,mshtml=')
 TITLE = os.environ.get('TITLE', 'CD-skuffen')
 KEEP_FLAG = '/tmp/keep-game'  # read by on-disconnect
+END_FLAG = '/tmp/end-game'  # made by on-disconnect when it ends the game
 DRIVE_C = '/config/.wine/drive_c'
 # Windows' temp folder, inside the container: with it on Unraid's user share (shfs), Director 9
 # games stop with "Not enough memory available for attempted operation".
@@ -122,19 +123,33 @@ def data_track(image):
     return None
 
 
+def is_disc(image):
+    """True for a data disc; one that cannot be read must not keep the others out of the menu."""
+    try:
+        return data_track(image) is not None
+    except OSError as e:
+        print(f'{os.path.basename(image)}: kan ikke læses: {e}', flush=True)
+        return False
+
+
 def as_iso(image, iso):
     """The image itself if it is an ISO file, else `iso`, made from its data track if need be."""
     size, start = data_track(image)
     if size == 2048:
         return image
     if not os.path.exists(iso):
-        with open(image, 'rb') as f, open(iso + '.tmp', 'wb') as out:
-            f.seek(16 * size + start + 80)
-            sectors = int.from_bytes(f.read(4), 'little')  # after these come audio tracks, if any
-            f.seek(0)
-            for _ in range(sectors):
-                out.write(f.read(size)[start:start + 2048])
-        os.rename(iso + '.tmp', iso)
+        try:
+            with open(image, 'rb') as f, open(iso + '.tmp', 'wb') as out:
+                f.seek(16 * size + start + 80)
+                sectors = int.from_bytes(f.read(4), 'little')  # after these come audio tracks, if any
+                f.seek(0)
+                for _ in range(sectors):
+                    out.write(f.read(size)[start:start + 2048])
+            os.rename(iso + '.tmp', iso)
+        except OSError:  # disk full: do not leave half a disc behind on it
+            if os.path.exists(iso + '.tmp'):
+                os.remove(iso + '.tmp')
+            raise
     return iso
 
 
@@ -176,17 +191,42 @@ def link(target, name):
     os.symlink(target, path)
 
 
-def game_running(name):
-    """True while the game process runs: Wine shows its Windows exe name as argv[0]. (Wine's
+def processes(names):
+    """The processes of these programs: Wine shows the Windows exe name as argv[0]. (Wine's
     explorer.exe keeps the name among its own arguments, so match argv[0] only.)"""
-    for pid in os.listdir('/proc'):
+    ends, found = tuple(n.lower() for n in names), []
+    for pid in filter(str.isdigit, os.listdir('/proc')):
         try:
             with open(f'/proc/{pid}/cmdline', 'rb') as f:
-                if f.read().split(b'\0')[0].lower().endswith(name.lower().encode()):
-                    return True
-        except (OSError, ValueError):
+                if f.read().split(b'\0')[0].decode('utf-8', 'replace').lower().endswith(ends):
+                    found.append(pid)
+        except OSError:  # gone already
             pass
-    return False
+    return found
+
+
+def written(pids):
+    """How many bytes these processes have written so far."""
+    total = 0
+    for pid in pids:
+        try:
+            with open(f'/proc/{pid}/io') as f:
+                total += int(re.search(r'^wchar: (\d+)', f.read(), re.M).group(1))
+        except (OSError, AttributeError):
+            pass
+    return total
+
+
+def undo_install(before):
+    """Remove the programs an interrupted installer left, so that none of them is taken for the
+    game. `before` is a file that lists the programs from before it ran, with a last line of `.`:
+    without that the list is not complete, and nothing is removed."""
+    with open(before, encoding='utf-8', errors='surrogateescape') as f:
+        old = f.read().split('\n')
+    for program in installers.programs(DRIVE_C) if old[-1] == '.' else []:
+        if program not in old and not program.startswith(DRIVE_C + '/windows/'):  # those are Wine's own
+            os.remove(program)
+    os.remove(before)
 
 
 class Launcher:
@@ -223,43 +263,58 @@ class Launcher:
             for name in {n.lower() for c in SPECIAL.values() for n in c.get('win98', [])} | set(SETUP_PROGRAMS):
                 wine_reg(r'HKCU\Software\Wine\AppDefaults' + '\\' + name, '/v', 'Version', '/d', 'win98')
             subprocess.run(['wineserver', '-w'], env=WINE_ENV)
+        for before in glob.glob(os.path.join(DRIVE_C, 'Spil', '*.before')):  # the container stopped meanwhile
+            try:
+                undo_install(before)
+            except OSError as e:
+                print(f'{before}: {e}', flush=True)
         games = []
         isos = sorted(f for f in os.listdir(ISO_DIR) if f.lower().endswith(('.iso', '.bin', '.img', '.mdf'))
-                      and data_track(os.path.join(ISO_DIR, f))) if os.path.isdir(ISO_DIR) else []
+                      and is_disc(os.path.join(ISO_DIR, f))) if os.path.isdir(ISO_DIR) else []
         for i, iso in enumerate(isos):
-            dest = os.path.join(GAMES, slugify(os.path.splitext(iso)[0]))
-            disc = os.path.join(ISO_DIR, iso)
-            if not os.path.exists(dest + '.done'):
-                self.say(f'Pakker spil ud ({i + 1}/{len(isos)}): {title_of(iso)} …')
-                try:
-                    complete = unpack(as_iso(disc, dest + '.iso'), dest)
-                except OSError:
-                    complete = False
-                if not complete:  # disk full, bad ISO, still being copied: retry next start
-                    if os.path.exists(dest + '.iso'):
-                        os.remove(dest + '.iso')
-                    print(f'{iso}: kunne ikke pakkes helt ud', flush=True)
-                    continue
-                open(dest + '.done', 'w').close()
-            disc = as_iso(disc, dest + '.iso')
-            slug = os.path.basename(dest)
-            if slug in HIDDEN or any(g['slug'] == slug for _, g in games):  # the same disc as .iso and .bin
-                continue
-            cfg = SPECIAL.get(slug)
-            if cfg and 'program' in cfg and not os.path.exists(os.path.join(ISO_DIR, cfg['program'])):
-                continue
-            if cfg:
-                games.append((title_of(iso), dict(cfg, slug=slug, disc=dest, iso=disc)))
-            elif (lock := installers.protection(dest)):
-                print(f'{iso}: kopibeskyttet med {lock}, kan kun spilles fra den rigtige disk', flush=True)
-            elif (exe := find_exe(dest)):
-                games.append((title_of(iso), dict(exe=exe, slug=slug, disc=dest, iso=disc)))
-            elif installers.setup_program(dest):  # the game is inside its installer, which runs at the first tap
-                games.append((title_of(iso), dict(cab='Spil/' + slug, slug=slug, disc=dest,
-                                                  iso=disc)))
+            try:
+                self.add(games, iso, f'{i + 1}/{len(isos)}')
+            except Exception:  # one bad disc must not keep the others out of the menu
+                print(f'{iso}: sprunget over', flush=True)
+                traceback.print_exc()
         slugs = {game['slug'] for _, game in games}
         games = [(t, g) for t, g in games if g.get('needs', g['slug']) in slugs]
         self.root.after(0, self.show, games)
+
+    def add(self, games, iso, number):
+        """Unpack one disc if need be, and add its game to the list unless it cannot run."""
+        dest = os.path.join(GAMES, slugify(os.path.splitext(iso)[0]))
+        disc = os.path.join(ISO_DIR, iso)
+        if not os.path.exists(dest + '.done'):
+            self.say(f'Pakker spil ud ({number}): {title_of(iso)} …')
+            try:
+                complete = unpack(as_iso(disc, dest + '.iso'), dest)
+            except OSError:
+                complete = False
+            if not complete:  # disk full, bad ISO, still being copied: retry next start
+                if os.path.exists(dest + '.iso'):
+                    os.remove(dest + '.iso')
+                print(f'{iso}: kunne ikke pakkes helt ud', flush=True)
+                return
+            open(dest + '.done', 'w').close()
+        disc = as_iso(disc, dest + '.iso')
+        slug = os.path.basename(dest)
+        if slug in HIDDEN or any(g['slug'] == slug for _, g in games):  # the same disc as .iso and .bin
+            return
+        cfg = SPECIAL.get(slug)
+        if cfg and 'program' in cfg and not os.path.exists(os.path.join(ISO_DIR, cfg['program'])):
+            return
+        if cfg:
+            games.append((title_of(iso), dict(cfg, slug=slug, disc=dest, iso=disc)))
+        elif (lock := installers.protection(dest)):
+            print(f'{iso}: kopibeskyttet med {lock}, kan kun spilles fra den rigtige disk', flush=True)
+        elif (exe := find_exe(dest)):
+            games.append((title_of(iso), dict(exe=exe, slug=slug, disc=dest, iso=disc)))
+        elif installers.setup_program(dest):  # the game is inside its installer, which runs at the first tap
+            games.append((title_of(iso), dict(cab='Spil/' + slug, slug=slug, disc=dest,
+                                              iso=disc)))
+        else:
+            print(f'{iso}: fandt intet spil på disken', flush=True)
 
     def watch_quit_key(self):
         """End the game when QUIT_KEY is pressed. The key goes to the game's own screen, so ask the
@@ -274,6 +329,10 @@ class Launcher:
         keysym = x11.XStringToKeysym(QUIT_KEY.encode())
         while True:
             time.sleep(0.1)
+            if os.path.exists(END_FLAG):  # on-disconnect has ended it: do not start it again
+                os.remove(END_FLAG)
+                if self.busy:
+                    self.quit.set()
             x11.XQueryKeymap(display, keys)
             if not self.busy or not any(keys.raw):
                 continue
@@ -306,7 +365,7 @@ class Launcher:
         for name in [n for n, g in groups.items() if len(g) == 1 and n != OTHER]:
             groups.setdefault(OTHER, []).extend(groups.pop(name))
         if self.series in groups:
-            return sorted((short(t, self.series), g) for t, g in groups[self.series])
+            return sorted(((short(t, self.series), g) for t, g in groups[self.series]), key=lambda g: g[0])
         return sorted(groups.items(), key=lambda g: (g[0] == OTHER, g[0]))
 
     def draw(self):
@@ -416,6 +475,20 @@ class Launcher:
         self.root.deiconify()
 
     def run_game(self, game):
+        """Play the game; whatever happens, end at the menu."""
+        try:
+            self.play_through(game)
+        except Exception:
+            print(f"{game['slug']}: stoppet af en fejl", flush=True)
+            traceback.print_exc()
+        finally:
+            try:
+                subprocess.run(['wineserver', '-k'], env=WINE_ENV)
+                self.close_display()
+            finally:
+                self.root.after(0, self.back)
+
+    def play_through(self, game):
         self.quit.clear()
         if game.get('keep'):
             open(KEEP_FLAG, 'w').close()
@@ -440,7 +513,7 @@ class Launcher:
                     exe = self.installed(game, env, LARGE if new else size)
                 except Exception as e:  # back to the menu below; a new tap tries again
                     print(f"{game['slug']}: kunne ikke installeres: {e!r}", flush=True)
-                if new and size != LARGE:
+                if new and size != LARGE and not self.quit.is_set():
                     self.display(size, depth)
             if not os.path.exists(exe) and 'install' in game:
                 try:
@@ -460,7 +533,9 @@ class Launcher:
                 # First time: the original installer, clicked through by the player
                 self.start(env, game['setup'], game['disc'], size)
                 self.wait_for([game['setup']] + game.get('win98', []))
-        while os.path.isfile(exe):
+                if self.quit.is_set() and os.path.exists(exe):  # perhaps only half installed
+                    os.remove(exe)
+        while os.path.isfile(exe) and not self.quit.is_set():
             self.start(env, os.path.basename(exe), os.path.dirname(exe), size)
             if game.get('pointer') or 'cab' in game:
                 subprocess.Popen(['python3', '/opt/pixeline/pointer.py', *([] if game.get('pointer') else ['nudge'])], env=env, stderr=subprocess.DEVNULL)
@@ -476,9 +551,6 @@ class Launcher:
             subprocess.run(['wineserver', '-w'], env=env)
             size = LARGE
             self.display(size, depth)
-        subprocess.run(['wineserver', '-k'], env=env)
-        self.close_display()
-        self.root.after(0, self.back)
 
     def installed(self, game, env, size):
         """The program of a game that comes in an InstallShield installer, installed if need be.
@@ -492,8 +564,17 @@ class Launcher:
                 return exe
         os.makedirs(os.path.dirname(folder), exist_ok=True)
         before = set(installers.programs(DRIVE_C))
-        self.auto_setup(game['disc'], env, size)
+        with open(folder + '.before', 'w', encoding='utf-8', errors='surrogateescape') as f:
+            f.write('\n'.join([*before, '.']))
+        try:
+            self.auto_setup(game['disc'], env, size)
+            if self.quit.is_set():
+                raise RuntimeError('installationen blev afbrudt')
+        except Exception:
+            undo_install(folder + '.before')
+            raise
         new = [p for p in installers.programs(DRIVE_C) if p not in before]
+        os.remove(folder + '.before')
         exe = max(new, key=os.path.getsize, default=None)
         if not exe:  # the installer did not work: do its job
             print(f"{game['slug']}: installationsprogrammet virkede ikke", flush=True)
@@ -508,16 +589,21 @@ class Launcher:
 
     def auto_setup(self, disc, env, size):
         """Run the disc's own installer and answer every question with its default (Enter). Some
-        games only count as bought, not as a trial, when their installer has run."""
+        games only count as bought, not as a trial, when their installer has run. One that is still
+        there after five minutes is ended, unless it is busy writing files."""
         setup = installers.setup_program(disc)
         if not setup:
             return
         names = SETUP_PROGRAMS + ['msiexec.exe', os.path.basename(setup)]
         self.start(env, installers.command(setup), os.path.dirname(setup), size)
         started, seen, gone = time.time(), False, 0
-        while time.time() - started < 300 and gone < 3:
+        amount, busy = 0, started
+        while (time.time() - started < 300 or time.time() - busy < 30) and gone < 3 and not self.quit.is_set():
             time.sleep(1.5)
-            running = any(game_running(n) for n in names)
+            running = processes(names)
+            now = written(running)
+            if abs(now - amount) > 1 << 20:  # less than that is only talk with Wine
+                amount, busy = now, time.time()
             seen = seen or running
             gone = 0 if running or (not seen and time.time() - started < 60) else gone + 1
             if running:
@@ -550,19 +636,19 @@ class Launcher:
 
     def wait_for(self, names, slug=None, then=None):
         """Wine's desktop window outlives the program, so wait for the program processes
-        themselves: until one has been seen and none is left for 5 s (or none at all once the player
-        has asked to leave), or none showed up in 120 s,
+        themselves: until one has been seen and none is left for 5 s, or none showed up in 120 s (or
+        there is none, once the player has asked to leave),
         or the game turned out to need a larger screen. With `slug`, take that game's cover picture meanwhile.
         `then` is called when the game has run for 5 s: two programs that start at the same time get in
         each other's way in creating Wine's desktop."""
         started, seen, gone, tick, best, alive = time.time(), False, 0, 0, 0, 0
         while True:
-            running = any(game_running(n) for n in names)
+            running = processes(names)
             seen = seen or running
             gone = 0 if running else gone + 1
             if os.path.exists(WINSIZE):
                 return
-            if (seen and gone >= (1 if self.quit.is_set() else 5)) or (not seen and time.time() - started > 120):
+            if gone and (self.quit.is_set() or (gone >= 5 if seen else time.time() - started > 120)):
                 return
             tick += 1
             alive = alive + 1 if running else 0

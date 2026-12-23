@@ -1,84 +1,39 @@
-# Pixeline i browseren (Unraid-app)
+# CD-skuffen (Unraid-app)
 
-Kører de gamle Pixeline-spil i browseren på iPad og pc. Bag det ligger en rettet udgave af
-[DirPlayer](https://github.com/igorlira/dirplayer-rs) (GPL-3), som afspiller Director-filer.
+Gamle danske cd-rom-spil (Pixeline, Magnus og Myggen, Mulle Meck og mange flere) i browseren på iPad og pc.
+Spillene kører med de originale Windows-programmer under Wine, og billede og lyd streames med Selkies.
 
-Imaget indeholder **ingen spilfiler**. Du lægger dine egne ISO-filer i en mappe på Unraid, og
-containeren gør dem klar første gang, den starter. Originalerne bliver aldrig ændret.
+Imaget indeholder **ingen spilfiler**. Du lægger dine egne ISO-filer i en mappe på Unraid, og containeren pakker
+dem ud. Originalerne bliver aldrig ændret. De fleste spil kræver ingen rettelser. Spil med særlige behov står i
+`SPECIAL` i `launcher.py`, og spil der endnu ikke virker, står i `HIDDEN` (se [TODO.md](TODO.md)).
 
-Status: Kun "Syng, leg og lær" er testet og kan spilles med lyd. De andre spil bliver også
-klargjort og vist på listen, men de er ikke afprøvet endnu.
-
-- Image: `ghcr.io/kimmathiesen/pixeline-web:latest`. GitHub Actions bygger det ved hvert push
-  til `main` (`.github/workflows/build.yml`).
-- Template: `https://raw.githubusercontent.com/kimmathiesen/pixeline-web/main/unraid/pixeline.xml`
-
-## Hvis Unraid ikke kan hente imaget
-
-Pakken `pixeline-web` er offentlig, fordi repoet er det. Hvis Unraid alligevel melder
-"unauthorized" eller "denied", så gør pakken offentlig manuelt:
-
-1. Gå til https://github.com/users/kimmathiesen/packages/container/package/pixeline-web
-2. **Package settings** → **Change visibility** → **Public**.
+- Image: `ghcr.io/kimmathiesen/pixeline-web-wine:latest`. GitHub Actions bygger det ved hvert push til `main`
+  (`.github/workflows/build.yml`). Repoet og imaget har beholdt deres gamle navne.
+- Indtil 23-12-2026 lå her også en udgave, der afspillede Pixeline-spillene direkte i browseren med DirPlayer.
+  Den er fjernet, men findes i historikken til og med commit `12a6fa7`.
 
 ## Opret appen på Unraid
 
 1. Åbn Unraid-terminalen (ikonet `>_` øverst til højre) og hent templaten:
 
    ```bash
-   wget -O /boot/config/plugins/dockerMan/templates-user/my-pixeline.xml https://raw.githubusercontent.com/kimmathiesen/pixeline-web/main/unraid/pixeline.xml
+   wget -O /boot/config/plugins/dockerMan/templates-user/my-cdskuffen.xml https://raw.githubusercontent.com/kimmathiesen/pixeline-web/main/unraid/cdskuffen.xml
    ```
 
-2. Opret mappen til ISO-filerne, og kopiér dine Pixeline-ISO'er derind, fx via
-   `\\tower\isos\pixeline`:
+2. Opret mappen til ISO-filerne, og kopiér dem derind:
 
    ```bash
-   mkdir -p /mnt/user/isos/pixeline
+   mkdir -p /mnt/user/data/cdskuffen/iso
    ```
 
-   Filnavnet bliver spillets titel, fx `Pixeline - Syng, leg og lær.iso`.
+3. Gå til **Docker → Add Container**, og vælg **cdskuffen** i rullemenuen *Template* (under *User templates*).
+4. Tjek felterne, og tryk **Apply**.
 
-3. Gå til **Docker → Add Container**, og vælg **pixeline** i rullemenuen *Template* (under
-   *User templates*).
+**Opdatering:** når GitHub Actions har bygget færdigt, viser Docker-fanen "update ready" ved næste tjek. Tryk
+**Update**. Du kan også trykke **Check for Updates**.
 
-4. Tjek felterne, og tryk **Apply**:
+## Brug
 
-   | Felt | Standard |
-   |---|---|
-   | WebUI | port `8642` |
-   | ISO-mappe | `/mnt/user/isos/pixeline` |
-   | Spildata | `/mnt/user/appdata/pixeline` |
-
-Appen ligger nu på Docker-fanen med ikon, WebUI-knap og autostart ligesom en app fra
-Community Apps. Første start tager et minuts tid pr. spil, mens ISO'erne pakkes ud. Følg med
-i containerens log eller på forsiden.
-
-## Opdatering
-
-Når der er pushet til `main`, og GitHub Actions har bygget færdigt, viser Docker-fanen
-"update ready" ved næste tjek. Tryk **Update**. Du kan også trykke **Check for Updates**.
-
-## Spil på iPad
-
-1. Åbn `http://192.168.68.58:8642` i Safari.
-2. Tryk på dele-knappen og vælg **Føj til hjemmeskærm**. Så åbner spillet i fuld skærm som en app.
-3. Vend iPad'en på langs og tryk **Tryk for at starte**. Det tryk er nødvendigt, for ellers
-   tillader iOS ikke lyd.
-
-## Nye spil
-
-- **Nyt spil:** læg ISO'en i ISO-mappen og genstart containeren.
-- **Gør et spil klar igen:** slet dets mappe under `/mnt/user/appdata/pixeline/` og genstart.
-
-## CD-skuffen (Wine-udgaven, container `cdskuffen`)
-
-En anden container, der kører spillene med de originale Windows-programmer under Wine og
-streamer billede og lyd til browseren med Selkies. De fleste spil kræver ingen rettelser. Spil med
-særlige behov står i `SPECIAL` i `launcher.py`, og spil der endnu ikke virker, står i `HIDDEN`
-(se [TODO.md](TODO.md)).
-
-- **Opret:** som ovenfor, men med template-URL'en
-  `https://raw.githubusercontent.com/kimmathiesen/pixeline-web/main/unraid/cdskuffen.xml`.
 - **iPad og iPhone (én gang pr. enhed):** sæt feltet "Serverens IP" (`HOST_IP`) til Towers adresse. Ellers
   viser Safari kun "WebSocket disconnected". Gør derefter dette på enheden:
   1. Åbn `https://192.168.68.58:3091/cd-skuffen.crt` i Safari, og hent profilen.
@@ -104,7 +59,7 @@ særlige behov står i `SPECIAL` i `launcher.py`, og spil der endnu ikke virker,
 - **Kopibeskyttede diske** (SafeDisc, CD-Cops, StarForce, SecuROM) kan ikke starte fra en fil og bliver derfor udeladt af
   menuen. Mangler et spil, er det som regel derfor.
 - **Tilbage til menuen:** brug helst spillets egen "Slut"-knap, for nogle spil gemmer kun der. Ellers tryk på knappen
-  ☰ øverst til højre og **Menu**.
+  ☰ øverst til højre og **Menu**. Trykker du på Menu, mens et spil installeres, begynder installationen forfra næste gang.
 - **Pause:** låses iPad'en, eller lukkes siden, venter spillet i 10 minutter og fortsætter, hvor man slap. Derefter
   lukkes det. Tiden kan ændres med variablen `LEAVE_SECONDS`. Mulle Meck og Mik Mekanik bliver ved med at køre.
 - **Billeder i menuen:** ligger i `/mnt/user/appdata/pixeline-wine/covers` som `<spil>.png` eller `.jpg`, hvor
@@ -136,10 +91,7 @@ særlige behov står i `SPECIAL` i `launcher.py`, og spil der endnu ikke virker,
 
 | Fil | Hvad |
 |---|---|
-| `server.py` | Webserver: spilliste, afspillerside og spilfiler (tåler forkerte store/små bogstaver i stierne) |
-| `prepare.py` | Klargør en ISO: pakker ud, trækker startfilmen ud af .exe, retter Lingo-navne, små bogstaver |
-| `player/` | Den rettede DirPlayer. `dirplayer-pixeline.patch` viser ændringerne i forhold til v0.8.1 |
-| `wine/` | CD-skuffen: Dockerfile og spilmenuen (`launcher.py` med flere i `root/opt/pixeline/`) |
-| `unraid/` | Unraid-templates og ikon |
+| `wine/` | Dockerfile og spilmenuen (`launcher.py` med flere i `root/opt/pixeline/`) |
+| `unraid/` | Unraid-template og ikon |
 | `.github/workflows/build.yml` | Bygger og publicerer imaget til ghcr.io |
 | `.gitea/workflows/build.yml` | Samme til en Gitea med Actions-runner (bruges ikke lige nu) |

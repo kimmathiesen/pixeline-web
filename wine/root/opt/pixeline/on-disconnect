@@ -6,4 +6,4 @@ date +%s%N > /tmp/player-left
 mark=$(cat /tmp/player-left)
 setsid sh -c "sleep ${LEAVE_SECONDS:-600}
   [ \"\$(cat /tmp/player-left 2>/dev/null)\" = $mark ] || exit 0
-  [ -e /tmp/keep-game ] || WINEPREFIX=/config/.wine wineserver -k" >/dev/null 2>&1 </dev/null &
+  [ -e /tmp/keep-game ] || { : > /tmp/end-game; WINEPREFIX=/config/.wine wineserver -k; }" >/dev/null 2>&1 </dev/null &

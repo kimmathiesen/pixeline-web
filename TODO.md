@@ -2,6 +2,8 @@
 
 ## CD-skuffen (container cdskuffen, before 2026-12-22 pixeline-wine)
 
+- [x] Code review 2026-12-23: Menu during an install started the half-installed game; one unreadable file kept the menu away; Menu before the game had appeared gave two minutes of black; an error at a game's start locked the menu; a full disk left a .tmp file; two games with the same short title broke their series; a program name with a capital Æ, Ø or Å was not recognised. Tested with stand-ins for the games, and the Menu button also with De alfabetiske lege under Wine (during its install, while it played, and right after a tap).
+
 - [x] iOS: "WebSocket disconnected" in a loop, because Safari refused the self-signed certificate for the stream. Works on an iPhone since 2026-12-22 with a certificate for the address (`custom-cont-init.d/50-certificate`); Mulle Meck was played there.
 - [ ] Still to check on iOS: sound, the keyboard button, and that the menu is back after closing the page.
 - [x] **På bedstemors loft**: does not hang; the intro is a task. The lever in front of the doorman must be tapped about 17 times with less than a second between taps, or the platform sinks again (Intro3.dxr, read with DirPlayer). Tested 2026-12-22 under Wine: the loft and the dragon game work, with sound.

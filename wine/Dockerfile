@@ -18,6 +18,7 @@ RUN dpkg --add-architecture i386 \
       libgl1 libgl1-mesa-dri libgl1:i386 libgl1-mesa-dri:i386 \
  && rm -rf /var/lib/apt/lists/*
 
+# ?v=2: Safari keeps an old home screen icon until its address changes; raise it with a new icon
 # selkies-core.js: a tap is a click of 10 ms, which Magnus og Myggen's games do not notice; 130 ms works
 COPY root/ /
 COPY --from=framecap /framecap.so /winsize.exe /opt/pixeline/
@@ -26,8 +27,9 @@ RUN chmod +x /defaults/autostart /opt/pixeline/on-* /etc/s6-overlay/s6-rc.d/svc-
  && cd /usr/share/selkies/web \
  && sed -i -e 's#</head>#<link rel="stylesheet" href="menu.css"></head>#' -e 's#</body>#<script src="menu.js"></script><script src="app.js"></script></body>#' -e 's#<html lang="en">#<html lang="da">#' \
       -e 's#<title>Selkies</title>#<title>CD-skuffen</title><meta name="apple-mobile-web-app-title" content="CD-skuffen">#' \
-      -e 's#content="black-translucent"#content="black"#' index.html \
- && grep -q 'menu.css.*app.js' index.html && grep -q '<title>CD-skuffen' index.html \
+      -e 's#content="black-translucent"#content="black"#' \
+      -e 's#\(rel="apple-touch-icon" href="\)[^"]*#\1icon-512.png?v=2#' index.html \
+ && grep -q 'menu.css.*app.js' index.html && grep -q 'icon-512.png?v=2' index.html && grep -q '<title>CD-skuffen' index.html \
  && sed -i 's/\(this\.buttonMask&=-2,this\._sendMouseState()},\)10)/\1130)/' selkies-core.js \
  && grep -q '_sendMouseState()},130)' selkies-core.js
 

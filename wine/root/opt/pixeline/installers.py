@@ -83,7 +83,7 @@ def fly(disc, program, exe):
 
 
 # Programs on a disc or in its installer that are not the game itself.
-HELPERS = re.compile(r'setup|install|launcher|autorun|mkcapdir|mmsuper|ikernel|isbew|confman|directx|dxmedia|'
+HELPERS = re.compile(r'setup|install|launcher|autorun|cdmenu|_isdel|mkcapdir|mmsuper|ikernel|isbew|confman|directx|dxmedia|'
                      r'acro|quicktime|qt\d|unins|shockwave|flash|vcredist|\bupdate', re.I)
 # File groups of an InstallShield cabinet that a Danish player does not need.
 OTHER_GROUPS = re.compile(r'^<|direct ?x|superstarter|acrobat|quicktime|engine files|'
@@ -101,10 +101,52 @@ def cabinet(disc):
     return None
 
 
+def setup_program(disc):
+    """The disc's own installer: the one next to its InstallShield cabinet, else the first program
+    that is called something with setup or install (or its .msi file), else one made with Inno Setup.
+    None if there is none."""
+    cab = cabinet(disc)
+    folders = [os.path.dirname(cab)] if cab else [disc, *(e.path for e in os.scandir(disc) if e.is_dir())]
+    for folder in folders:
+        found = [f for f in sorted(os.listdir(folder)) if re.search(r'(setup|install).*\.exe$', f, re.I)
+                 and not re.search(r'unins|directx|acro|quicktime|flash|shockwave', f, re.I)]
+        if found:
+            found += [f for f in os.listdir(folder) if f.lower().endswith('.msi') and not cab]
+            return os.path.join(folder, min(found, key=lambda f: (not f.lower().endswith('.msi'), f.lower() != 'setup.exe')))
+    return next((p for folder in folders for p in sorted(glob.glob(os.path.join(glob.escape(folder), '*.[eE][xX][eE]')))
+                 if is_inno(p)), None)
+
+
+def is_inno(program):
+    with open(program, 'rb') as f:
+        return b'Inno Setup' in f.read(3 << 20)
+
+
+def command(setup):
+    """How to run an installer; the kinds that can do without questions are told to."""
+    name = os.path.basename(setup)
+    if name.lower().endswith('.msi'):
+        return ['msiexec', '/i', name, '/qn']
+    return [name, '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'] if is_inno(setup) else [name]
+
+
+def autorun(disc):
+    """The program the disc itself starts when it is put in, unless that is a helper such as an installer."""
+    try:
+        inf = next(e.path for e in os.scandir(disc) if e.name.lower() == 'autorun.inf')
+        with open(inf, encoding='cp1252', errors='replace') as f:
+            name = re.search(r'^\s*open\s*=\s*"?([^"\r\n]+?\.exe)', f.read(), re.I | re.M).group(1)
+    except (StopIteration, OSError, AttributeError):
+        return None
+    wanted = name.replace('\\', '/').lstrip('./').lower()
+    return next((p for p in programs(disc) if os.path.relpath(p, disc).lower() == wanted), None)
+
+
 def programs(folder):
     """The programs in a folder that may be a game."""
     return [os.path.join(d, f) for d, _, files in os.walk(folder) for f in files
-            if f.lower().endswith('.exe') and not HELPERS.search(os.path.relpath(os.path.join(d, f), folder))]
+            if f.lower().endswith('.exe') and not HELPERS.search(os.path.relpath(os.path.join(d, f), folder))
+            and not is_inno(os.path.join(d, f))]
 
 
 def program_in(folder):

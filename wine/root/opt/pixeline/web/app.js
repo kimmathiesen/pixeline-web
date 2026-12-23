@@ -1,5 +1,5 @@
 // Makes the stream usable as an app on a tablet's home screen, where there is no browser bar:
-// one small button that opens "Menu" (end the game) and "Tastatur" (on-screen keyboard).
+// one small button that opens "Menu" (end the game), "Tastatur" (on-screen keyboard) and "Piletaster" (arrows and space).
 (() => {
   const css = `
     #cd-bar { position: fixed; top: 6px; right: 6px; z-index: 3000; display: flex; flex-direction: column;
@@ -18,9 +18,16 @@
     #cd-ask .row { display: flex; gap: 12px; justify-content: flex-end; }
     #cd-ask .no { background: #ddd3b5; color: #222; }
     #cd-ask .yes { background: #c8102e; }
-    /* only the middle 640x480 of the 800x600 screen, enlarged; the rest is cut off */
-    .cd-zoom #videoStream, .cd-zoom #videoCanvas, .cd-zoom #overlayInput {
-      transform: scale(1.25); clip-path: inset(10%); }
+    .cd-keys { position: fixed; bottom: 10px; z-index: 2999; display: none; gap: 6px; opacity: .6; }
+    .cd-pad .cd-keys { display: grid; }
+    #cd-arrows { right: 10px; grid-template: "a u b" 60px "l d r" 60px / 60px 60px 60px; }
+    #cd-space { left: 10px; grid-template: "s" 60px / 130px; }
+    .cd-keys button { border: 0; border-radius: 12px; color: #fff; background: #16393d; font: 26px sans-serif;
+      touch-action: none; -webkit-user-select: none; user-select: none; }
+    .cd-keys button.down { background: #c8102e; }
+    /* only the part in use, in the middle of the 1024x768 screen, enlarged; the rest is cut off */
+    #videoStream, #videoCanvas, #overlayInput { transform: scale(var(--cd-zoom, 1.28));
+      clip-path: inset(calc(50% - 50% / var(--cd-zoom, 1.28))); }
     html, body { overflow: hidden; overscroll-behavior: none; -webkit-touch-callout: none; }`;
   document.head.append(Object.assign(document.createElement('style'), { textContent: css }));
 
@@ -36,12 +43,12 @@
   toggle.id = 'cd-toggle';
   toggle.style.fontSize = '28px';
 
+  const send = (type, key, code, keyCode) => (document.getElementById('overlayInput') || window).dispatchEvent(
+    new KeyboardEvent(type, { key, code, keyCode, which: keyCode, bubbles: true, cancelable: true }));
   // The launcher watches for this key (see QUIT_KEY in launcher.py); no game uses it.
   const quit = () => {
-    const key = { key: 'F20', code: 'F20', keyCode: 131, which: 131, bubbles: true, cancelable: true };
-    const target = document.getElementById('overlayInput') || window;
-    target.dispatchEvent(new KeyboardEvent('keydown', key));
-    setTimeout(() => target.dispatchEvent(new KeyboardEvent('keyup', key)), 400);
+    send('keydown', 'F20', 'F20', 131);
+    setTimeout(send, 400, 'keyup', 'F20', 'F20', 131);
   };
   const ask = () => {
     close();
@@ -68,8 +75,33 @@
       ?.addEventListener('touchstart', () => field.blur(), { once: true, passive: true });
   };
 
+  // Some games are played with the arrow keys and space: buttons that hold the key as long as they are held.
+  const pad = (id, keys) => {
+    const box = Object.assign(document.createElement('div'), { id, className: 'cd-keys' });
+    for (const [text, label, area, ...key] of keys) {
+      const b = button(text, label, () => {}, '');
+      b.style.gridArea = area;
+      const up = () => b.classList.contains('down') && (b.classList.remove('down'), send('keyup', ...key));
+      b.addEventListener('pointerdown', e => {
+        e.preventDefault();
+        b.setPointerCapture(e.pointerId);
+        b.classList.add('down');
+        send('keydown', ...key);
+      });
+      for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(type, up);
+      b.addEventListener('contextmenu', e => e.preventDefault());
+      box.append(b);
+    }
+    document.body.append(box);
+  };
+  pad('cd-arrows', [['\u25b2', 'Pil op', 'u', 'ArrowUp', 'ArrowUp', 38], ['\u25c0', 'Pil venstre', 'l', 'ArrowLeft', 'ArrowLeft', 37],
+    ['\u25bc', 'Pil ned', 'd', 'ArrowDown', 'ArrowDown', 40], ['\u25b6', 'Pil h\u00f8jre', 'r', 'ArrowRight', 'ArrowRight', 39]]);
+  pad('cd-space', [['\u2423', 'Mellemrum', 's', ' ', 'Space', 32]]);
+  const arrows = () => { close(); document.documentElement.classList.toggle('cd-pad'); };
+
   bar.append(toggle, button('Menu', 'Tilbage til menuen', ask));
-  if (navigator.maxTouchPoints > 0) bar.append(button('Tastatur', 'Vis tastatur', keyboard));
+  if (navigator.maxTouchPoints > 0) bar.append(button('Tastatur', 'Vis tastatur', keyboard),
+    button('Piletaster', 'Vis eller skjul piletaster', arrows));
   document.body.append(bar);
   document.addEventListener('pointerdown', e => bar.contains(e.target) || close(), true);
 
@@ -78,7 +110,8 @@
     if (document.hidden) return;
     try {
       const size = await (await fetch('cd-screen.txt', { cache: 'no-store' })).text();
-      document.documentElement.classList.toggle('cd-zoom', size.trim() === '640x480');
+      const width = parseInt(size, 10);
+      if (width) document.documentElement.style.setProperty('--cd-zoom', 1024 / width);
     } catch { /* offline for a moment */ }
   }, 1000);
 

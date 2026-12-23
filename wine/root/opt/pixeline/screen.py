@@ -1,6 +1,7 @@
-"""Makes a game fill the tablet. Most of the games draw 640x480 in the middle of an 800x600 screen
-with a plain border around it. Watch that border; while it is empty, tell the page (web/app.js) to
-show only the middle, enlarged. Making the stream itself smaller does not work: Selkies does not
+"""Makes a game fill the tablet. The stream is 1024x768, but the menu and most games use only the
+middle 800x600 of it; the page (web/app.js) shows just that part, enlarged. Many games even draw
+640x480 in the middle of 800x600 with a plain border around it. Watch that border, and tell the page
+to show still less while it is empty. Making the stream itself smaller does not work: Selkies does not
 make it larger again before the player reconnects."""
 import ctypes, time
 
@@ -71,8 +72,16 @@ class Border:
         x11.XCloseDisplay(self.display)
 
 
-def watch(running):
-    """Until running() is false: keep the page informed of the size of the game's picture."""
+def watch(running, screen):
+    """Until running() is false: keep the page informed of the size of the game's picture. `screen` is
+    the size of the game's own screen, as text."""
+    screen = tuple(int(n) for n in screen.split('x'))
+    if screen != FULL:
+        show(screen)
+        while running():
+            time.sleep(0.5)
+        show(FULL)
+        return
     border, shown, seen = Border(), FULL, 0
     if not border.display:
         return

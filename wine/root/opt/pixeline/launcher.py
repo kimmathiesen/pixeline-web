@@ -9,6 +9,8 @@ import covers, installers, screen
 ISO_DIR = os.environ.get('ISO_DIR', '/isos')
 GAMES = '/config/games'
 SIZE = os.environ.get('GAME_SIZE', '800x600')
+LARGE = '1024x768'  # the whole screen, for the games that need it
+WINSIZE = os.path.expanduser('~/.wine/drive_c/winsize.txt')  # see winsize.c
 WINE_ENV = dict(os.environ, WINEPREFIX='/config/.wine', WINEDEBUG='-all',
                 WINEDLLOVERRIDES='mscoree,mshtml=')
 TITLE = os.environ.get('TITLE', 'CD-skuffen')
@@ -33,9 +35,10 @@ QUIT_KEY = 'F20'  # the page's Menu button sends it, see web/app.js
 #   win98   exe names that must be told they run on Windows 98
 #   keep    leave the game running when the page is closed: it only saves from its own quit
 #           button, and that button works
-#   size    the game's own screen size, shown in the middle (default 800x600)
-#   pointer True if the game adds up mouse movements itself, see pointer.py. Games from an
-#           InstallShield disc get only its nudge: Magnus og Myggen - Talbutikken needs it
+#   size    the game's own screen size, shown in the middle (default 800x600, or 1024x768 once
+#           the game has opened a window of that size)
+#   pointer True if the game adds up mouse movements itself, see pointer.py. Games that
+#           are installed get only its nudge: Magnus og Myggen - Talbutikken needs it
 #   capped  True if the game must be held at 60 pictures a second, see framecap.c
 #   depth   colour depth of the game's Xephyr screen (default 16)
 SPECIAL = {
@@ -145,11 +148,15 @@ def unpack(iso, dest):
 
 
 def find_exe(folder):
+    named = installers.autorun(folder)
+    if named:
+        return named
     for d, _, files in sorted(os.walk(folder)):
         if d.count(os.sep) - folder.count(os.sep) > 1:
             continue
         for f in sorted(files):
-            if f.lower().endswith('.exe') and not installers.HELPERS.search(os.path.relpath(os.path.join(d, f), folder)):
+            if (f.lower().endswith('.exe') and not installers.HELPERS.search(os.path.relpath(os.path.join(d, f), folder))
+                    and not installers.is_inno(os.path.join(d, f))):
                 return os.path.join(d, f)
     return None
 
@@ -185,16 +192,17 @@ class Launcher:
         self.root.title(TITLE)
         self.root.attributes('-fullscreen', True)
         self.size = tuple(int(n) for n in SIZE.split('x'))
+        self.root.configure(bg=covers.GROUND)
         self.canvas = tk.Canvas(self.root, width=self.size[0], height=self.size[1], bg=covers.GROUND,
                                 highlightthickness=0)
-        self.canvas.pack(expand=True, fill='both')
+        self.canvas.place(relx=0.5, rely=0.5, anchor='center')  # the page shows only this part
         self.images = {'': ImageTk.PhotoImage(covers.background(self.size, TITLE))}
         self.canvas.create_image(0, 0, image=self.images[''], anchor='nw')
         self.status = self.canvas.create_text(self.size[0] / 2, self.size[1] / 2, fill='white', text='',
                                               width=600, justify='center', font=('Liberation Sans', 16))
         self.games, self.page, self.busy, self.cover, self.playing = [], 0, False, None, False
         self.series = None  # the one that is open
-        self.fitting, self.quit = None, threading.Event()
+        self.fitting, self.xephyr, self.quit = None, None, threading.Event()
         threading.Thread(target=self.prepare, daemon=True).start()
         threading.Thread(target=self.watch_quit_key, daemon=True).start()
 
@@ -224,7 +232,9 @@ class Launcher:
                     complete = unpack(as_iso(disc, dest + '.iso'), dest)
                 except OSError:
                     complete = False
-                if not complete:  # disk full, bad ISO: retry next start
+                if not complete:  # disk full, bad ISO, still being copied: retry next start
+                    if os.path.exists(dest + '.iso'):
+                        os.remove(dest + '.iso')
                     print(f'{iso}: kunne ikke pakkes helt ud', flush=True)
                     continue
                 open(dest + '.done', 'w').close()
@@ -238,8 +248,8 @@ class Launcher:
             if cfg:
                 games.append((title_of(iso), dict(cfg, slug=slug, disc=dest, iso=disc)))
             elif (exe := find_exe(dest)):
-                games.append((title_of(iso), dict(exe=exe, slug=slug)))
-            elif installers.cabinet(dest):  # the game is inside its installer, which runs at the first tap
+                games.append((title_of(iso), dict(exe=exe, slug=slug, disc=dest, iso=disc)))
+            elif installers.setup_program(dest):  # the game is inside its installer, which runs at the first tap
                 games.append((title_of(iso), dict(cab='Spil/' + slug, slug=slug, disc=dest,
                                                   iso=disc)))
         slugs = {game['slug'] for _, game in games}
@@ -346,28 +356,50 @@ class Launcher:
         threading.Thread(target=self.run_game, args=(game,), daemon=True).start()
 
     def stage(self, size):
-        """Cover the menu with black and return the X window in the middle of it for the game. When the
-        stream is made smaller than the game's screen, only the middle of that shows."""
+        """Cover the menu with black and return the X window in the middle of it for the game."""
         ready, made = threading.Event(), []
 
         def make():
-            self.cover = tk.Frame(self.root, bg='black')
+            old, self.cover = self.cover, tk.Frame(self.root, bg='black')
             self.cover.place(x=0, y=0, relwidth=1, relheight=1)
             w, h = (int(n) for n in size.split('x'))
             frame = tk.Frame(self.cover, width=w, height=h, bg='black')
             frame.place(relx=0.5, rely=0.5, anchor='center')
             self.root.update_idletasks()
             made.append(frame.winfo_id())
+            if old:
+                old.destroy()
             self.root.focus_force()
             ready.set()
         self.root.after(0, make)
         ready.wait()
         return made[0]
 
-    def fit(self):
+    def display(self, size, depth):
+        """Start the game's own X screen :2, in place of the last one."""
+        self.close_display()
+        self.xephyr = subprocess.Popen(['Xephyr', ':2', '-parent', str(self.stage(size)), '-screen', f'{size}x{depth}',
+                                        '-no-host-grab', '-nolisten', 'tcp', '-title', TITLE],
+                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        for _ in range(50):
+            if os.path.exists('/tmp/.X11-unix/X2'):
+                break
+            time.sleep(0.1)
+
+    def close_display(self):
+        self.playing = False
+        if self.fitting:
+            self.fitting.join()
+            self.fitting = None
+        if self.xephyr:
+            self.xephyr.terminate()
+            self.xephyr.wait()
+            self.xephyr = None
+
+    def fit(self, size):
         """Let the game's picture fill the page while it runs."""
         self.playing = True
-        self.fitting = threading.Thread(target=screen.watch, args=(lambda: self.playing,), daemon=True)
+        self.fitting = threading.Thread(target=screen.watch, args=(lambda: self.playing, size), daemon=True)
         self.fitting.start()
 
     def back(self):
@@ -384,14 +416,11 @@ class Launcher:
             open(KEEP_FLAG, 'w').close()
         elif os.path.exists(KEEP_FLAG):
             os.remove(KEEP_FLAG)
-        depth, size = str(game.get('depth', 16)), game.get('size', SIZE)
-        xephyr = subprocess.Popen(['Xephyr', ':2', '-parent', str(self.stage(size)), '-screen', size + 'x' + depth,
-                                   '-no-host-grab', '-nolisten', 'tcp', '-title', TITLE],
-                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        for _ in range(50):
-            if os.path.exists('/tmp/.X11-unix/X2'):
-                break
-            time.sleep(0.1)
+        large = os.path.join(GAMES, game['slug'] + '.large')
+        depth, size = game.get('depth', 16), game.get('size', LARGE if os.path.exists(large) else SIZE)
+        new = 'cab' in game and not os.path.exists(os.path.join(DRIVE_C, game['cab']) + '.txt')
+        # some installers refuse to run on a smaller screen
+        self.display(LARGE if new else size, depth)
         env = dict(WINE_ENV, DISPLAY=':2')
         if game.get('capped'):
             env['LD_PRELOAD'] = '/opt/pixeline/framecap.so'
@@ -403,9 +432,11 @@ class Launcher:
             exe = os.path.join(DRIVE_C, exe)
             if 'cab' in game:
                 try:
-                    exe = self.installed(game, env, size)
+                    exe = self.installed(game, env, LARGE if new else size)
                 except Exception as e:  # back to the menu below; a new tap tries again
                     print(f"{game['slug']}: kunne ikke installeres: {e!r}", flush=True)
+                if new and size != LARGE:
+                    self.display(size, depth)
             if not os.path.exists(exe) and 'install' in game:
                 try:
                     other = os.path.join(GAMES, game['needs']) if 'needs' in game else os.path.join(ISO_DIR, game['program'])
@@ -424,18 +455,25 @@ class Launcher:
                 # First time: the original installer, clicked through by the player
                 self.start(env, game['setup'], game['disc'], size)
                 self.wait_for([game['setup']] + game.get('win98', []))
-        if os.path.exists(exe):
+        while os.path.isfile(exe):
             self.start(env, os.path.basename(exe), os.path.dirname(exe), size)
             if game.get('pointer') or 'cab' in game:
                 subprocess.Popen(['python3', '/opt/pixeline/pointer.py', *([] if game.get('pointer') else ['nudge'])], env=env, stderr=subprocess.DEVNULL)
-            self.fit()
+            self.fit(size)
+            if os.path.exists(WINSIZE):
+                os.remove(WINSIZE)
+            if size == SIZE and 'size' not in game:
+                self.start(env, 'winsize.exe', '/opt/pixeline', size)
             self.wait_for([os.path.basename(exe)], None if covers.picture_file(game['slug']) else game['slug'])
+            subprocess.run(['wineserver', '-k'], env=env)
+            if not os.path.exists(WINSIZE) or self.quit.is_set():
+                break
+            open(large, 'w').close()  # the game needs a larger screen: start it again on one
+            subprocess.run(['wineserver', '-w'], env=env)
+            size = LARGE
+            self.display(size, depth)
         subprocess.run(['wineserver', '-k'], env=env)
-        self.playing = False
-        if self.fitting:
-            self.fitting.join()
-        xephyr.terminate()
-        xephyr.wait()
+        self.close_display()
         self.root.after(0, self.back)
 
     def installed(self, game, env, size):
@@ -454,7 +492,9 @@ class Launcher:
         new = [p for p in installers.programs(DRIVE_C) if p not in before]
         exe = max(new, key=os.path.getsize, default=None)
         if not exe:  # the installer did not work: do its job
-            print(f"{game['slug']}: installationsprogrammet virkede ikke, pakker selv ud", flush=True)
+            print(f"{game['slug']}: installationsprogrammet virkede ikke", flush=True)
+            if not installers.cabinet(game['disc']):
+                raise RuntimeError('intet spil efter installationen')
             if not os.path.isdir(folder):
                 installers.installshield(game['disc'], folder)
             exe = installers.program_in(folder)
@@ -465,15 +505,15 @@ class Launcher:
     def auto_setup(self, disc, env, size):
         """Run the disc's own installer and answer every question with its default (Enter). Some
         games only count as bought, not as a trial, when their installer has run."""
-        cab = installers.cabinet(disc)
-        setup = next((f for f in os.listdir(os.path.dirname(cab)) if f.lower() == 'setup.exe'), None)
+        setup = installers.setup_program(disc)
         if not setup:
             return
-        self.start(env, setup, os.path.dirname(cab), size)
+        names = SETUP_PROGRAMS + [os.path.basename(setup)]
+        self.start(env, installers.command(setup), os.path.dirname(setup), size)
         started, seen, gone = time.time(), False, 0
         while time.time() - started < 300 and gone < 3:
             time.sleep(1.5)
-            running = any(game_running(n) for n in SETUP_PROGRAMS)
+            running = any(game_running(n) for n in names)
             seen = seen or running
             gone = 0 if running or (not seen and time.time() - started < 60) else gone + 1
             if running:
@@ -500,18 +540,22 @@ class Launcher:
 
     @staticmethod
     def start(env, name, cwd, size):
-        subprocess.Popen(['wine', 'explorer', '/desktop=pixeline,' + size, name], cwd=cwd, env=env,
+        words = [name] if isinstance(name, str) else name
+        subprocess.Popen(['wine', 'explorer', '/desktop=pixeline,' + size, *words], cwd=cwd, env=env,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     def wait_for(self, names, slug=None):
         """Wine's desktop window outlives the program, so wait for the program processes
         themselves: until one has been seen and none is left for 5 s (or none at all once the player
-        has asked to leave), or none showed up in 120 s. With `slug`, take that game's cover picture meanwhile."""
+        has asked to leave), or none showed up in 120 s,
+        or the game turned out to need a larger screen. With `slug`, take that game's cover picture meanwhile."""
         started, seen, gone, tick, best = time.time(), False, 0, 0, 0
         while True:
             running = any(game_running(n) for n in names)
             seen = seen or running
             gone = 0 if running else gone + 1
+            if os.path.exists(WINSIZE):
+                return
             if (seen and gone >= (1 if self.quit.is_set() else 5)) or (not seen and time.time() - started > 120):
                 return
             tick += 1

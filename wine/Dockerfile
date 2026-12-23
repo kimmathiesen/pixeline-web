@@ -1,10 +1,11 @@
 # CD-skuffen: old Danish CD-ROM games under Wine, streamed to a browser with Selkies.
 # The games run with the original Director projectors; each one gets its own 16-bit Xephyr
-# screen (Lillebror refuses 24-bit) inside the 800x600 Selkies display. Mesa's software OpenGL
+# screen (Lillebror refuses 24-bit) inside the 1024x768 Selkies display. Mesa's software OpenGL
 # is there for DirectDraw games such as Skumlesens hævn: without it Wine draws them black.
 FROM debian:trixie AS framecap
-RUN apt-get update && apt-get install -y --no-install-recommends gcc-multilib libc6-dev
-COPY framecap.c /
+RUN apt-get update && apt-get install -y --no-install-recommends gcc-multilib libc6-dev gcc-mingw-w64-i686
+COPY framecap.c winsize.c /
+RUN i686-w64-mingw32-gcc -mwindows -O2 -Wall -Werror -s -o /winsize.exe /winsize.c
 RUN gcc -m32 -shared -fPIC -O2 -Wall -Werror -o /framecap.so /framecap.c -ldl
 
 FROM ghcr.io/linuxserver/baseimage-selkies:debiantrixie
@@ -19,7 +20,7 @@ RUN dpkg --add-architecture i386 \
 
 # selkies-core.js: a tap is a click of 10 ms, which Magnus og Myggen's games do not notice; 130 ms works
 COPY root/ /
-COPY --from=framecap /framecap.so /opt/pixeline/
+COPY --from=framecap /framecap.so /winsize.exe /opt/pixeline/
 RUN chmod +x /defaults/autostart /opt/pixeline/on-* /custom-cont-init.d/* \
  && cp /opt/pixeline/web/app.js /usr/share/selkies/web/ \
  && cd /usr/share/selkies/web \
@@ -30,13 +31,13 @@ RUN chmod +x /defaults/autostart /opt/pixeline/on-* /custom-cont-init.d/* \
  && sed -i 's/\(this\.buttonMask&=-2,this\._sendMouseState()},\)10)/\1130)/' selkies-core.js \
  && grep -q '_sendMouseState()},130)' selkies-core.js
 
-# Kiosk: a fixed 800x600 screen with no Selkies controls, terminal or window menus. Closing
+# Kiosk: a fixed 1024x768 screen with no Selkies controls, terminal or window menus. Closing
 # the page ends most games after a while, so the next visit starts at the game picker (see
 # on-disconnect).
 ENV TITLE=CD-skuffen \
     SELKIES_UI_ICON=/opt/pixeline/web/icon-512.png \
-    SELKIES_MANUAL_WIDTH=800 \
-    SELKIES_MANUAL_HEIGHT=600 \
+    SELKIES_MANUAL_WIDTH=1024 \
+    SELKIES_MANUAL_HEIGHT=768 \
     SELKIES_MANUAL_RESOLUTION=true \
     SELKIES_ENABLE_RESIZE=false \
     SELKIES_WEB_ROOT=/usr/share/selkies/web \

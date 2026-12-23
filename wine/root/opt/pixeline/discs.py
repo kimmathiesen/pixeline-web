@@ -15,6 +15,7 @@ GAMES = '/config/games'
 #   program file next to the ISOs that the game runs with; without it the game is not shown
 #   dirs    empty folders under C: that the game expects
 #   setup   original installer to run from D:
+#   auto    True if the disc's installer must run, with Enter for every question
 #   drives  drive letters that show the disc (default d:)
 #   win98   exe names that must be told they run on Windows 98
 #   keep    leave the game running when the page is closed: it only saves from its own quit
@@ -49,6 +50,8 @@ SPECIAL = {
     'byg-fly-med-mulle-meck': dict(
         exe='Levende/Mullefly/Fly.exe', keep=True, size='640x480', pointer=True, capped=True,
         install=installers.fly, program='MULLEMEC.EXE'),
+    # the disc has the program in six languages, but it only runs once its installer has been there
+    'rollercoaster-tycoon': dict(auto=True),
 }
 # Discs that do not run under Wine yet (see TODO.md); kept out of the menu. Copy-protected ones are
 # left out by installers.protection().

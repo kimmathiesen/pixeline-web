@@ -84,7 +84,7 @@ def fly(disc, program, exe):
 
 # Programs on a disc or in its installer that are not the game itself.
 HELPERS = re.compile(r'setup|install|launcher|autorun|cdmenu|_isdel|mkcapdir|mmsuper|ikernel|isbew|confman|directx|dxmedia|'
-                     r'acro|quicktime|qt\d|unins|shockwave|flash|vcredist|\bupdate', re.I)
+                     r'acro|quicktime|qt\d|unins|unifish|shockwave|flash|vcredist|\bupdate', re.I)
 # File groups of an InstallShield cabinet that a Danish player does not need.
 OTHER_GROUPS = re.compile(r'^<|direct ?x|superstarter|acrobat|quicktime|engine files|'
                           r' (N|S|D|F|NO|SE|SF|FI|UK|US|DE|NL|EN)$|norw|swed|finn|germ|dutch|engl', re.I)

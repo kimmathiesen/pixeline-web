@@ -69,7 +69,7 @@ SPECIAL = {
 # Processes of an InstallShield installer. They are told that they run on Windows 98, since many
 # of them refuse to install under "Windows NT".
 SETUP_PROGRAMS = ['setup.exe', 'ikernel.exe', '_ins5576._mp', '_ins5176._mp', '_ins0576._mp',
-                  '_ins0432._mp', 'idriver.exe', 'idrivert.exe', 'msiexec.exe']
+                  '_ins0432._mp', 'idriver.exe', 'idrivert.exe']
 # Discs that do not run under Wine yet (see TODO.md); kept out of the menu.
 HIDDEN = {'thomas-og-tim', 'thomas-og-tim-2', 'magnus-myggen-leg-og-laer'}
 
@@ -508,7 +508,7 @@ class Launcher:
         setup = installers.setup_program(disc)
         if not setup:
             return
-        names = SETUP_PROGRAMS + [os.path.basename(setup)]
+        names = SETUP_PROGRAMS + ['msiexec.exe', os.path.basename(setup)]
         self.start(env, installers.command(setup), os.path.dirname(setup), size)
         started, seen, gone = time.time(), False, 0
         while time.time() - started < 300 and gone < 3:

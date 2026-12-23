@@ -72,7 +72,7 @@ SETUP_PROGRAMS = ['setup.exe', 'ikernel.exe', '_ins5576._mp', '_ins5176._mp', '_
                   '_ins0432._mp', 'idriver.exe', 'idrivert.exe']
 # Discs that do not run under Wine yet (see TODO.md); kept out of the menu. Copy-protected ones are
 # left out by installers.protection().
-HIDDEN = {'silke-kan-du-klokken', 'pixeline-syng-og-leg', 'pixeline-jungleskatten',
+HIDDEN = {'pixeline-skolehjaelp-goer-laering-til-leg', 'pixeline-syng-og-leg', 'pixeline-jungleskatten',
           'bamse-og-soeroeverskatten', 'rasmus-klump-3-spil-paa-n-cd',
           'thomas-og-tim', 'thomas-og-tim-2', 'magnus-myggen-leg-og-laer'}
 
@@ -159,7 +159,7 @@ def find_exe(folder):
             continue
         for f in sorted(files):
             if (f.lower().endswith('.exe') and not installers.HELPERS.search(os.path.relpath(os.path.join(d, f), folder))
-                    and not installers.is_inno(os.path.join(d, f))):
+                    and not installers.kind(os.path.join(d, f))):
                 return os.path.join(d, f)
     return None
 

@@ -103,7 +103,7 @@ def cabinet(disc):
 
 def setup_program(disc):
     """The disc's own installer: the one next to its InstallShield cabinet, else the first program
-    that is called something with setup or install (or its .msi file), else one made with Inno Setup.
+    that is called something with setup or install (or its .msi file), else one that kind() knows.
     None if there is none."""
     cab = cabinet(disc)
     folders = [os.path.dirname(cab)] if cab else [disc, *(e.path for e in os.scandir(disc) if e.is_dir())]
@@ -114,12 +114,14 @@ def setup_program(disc):
             found += [f for f in os.listdir(folder) if f.lower().endswith('.msi') and not cab]
             return os.path.join(folder, min(found, key=lambda f: (not f.lower().endswith('.msi'), f.lower() != 'setup.exe')))
     return next((p for folder in folders for p in sorted(glob.glob(os.path.join(glob.escape(folder), '*.[eE][xX][eE]')))
-                 if is_inno(p)), None)
+                 if not HELPERS.search(os.path.basename(p)) and kind(p)), None)
 
 
-def is_inno(program):
+def kind(program):
+    """What an installer was made with, for those that can run without questions; None for others."""
     with open(program, 'rb') as f:
-        return b'Inno Setup' in f.read(3 << 20)
+        start = f.read(3 << 20)
+    return 'inno' if b'Inno Setup' in start else 'advanced' if b'Caphyon' in start else None
 
 
 def command(setup):
@@ -127,7 +129,8 @@ def command(setup):
     name = os.path.basename(setup)
     if name.lower().endswith('.msi'):
         return ['msiexec', '/i', name, '/qn']
-    return [name, '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'] if is_inno(setup) else [name]
+    silent = {'inno': ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'], 'advanced': ['/exenoui', '/qn']}
+    return [name] + silent.get(kind(setup), [])
 
 
 def protection(disc):
@@ -139,6 +142,10 @@ def protection(disc):
         for f in files:
             if f.lower() in marks:
                 return marks[f.lower()]
+            if f.lower().endswith('.exe'):
+                with open(os.path.join(folder, f), 'rb') as program:
+                    if b'.securom' in program.read(4096):  # the name of a section
+                        return 'SecuROM'
     return None
 
 
@@ -158,7 +165,7 @@ def programs(folder):
     """The programs in a folder that may be a game."""
     return [os.path.join(d, f) for d, _, files in os.walk(folder) for f in files
             if f.lower().endswith('.exe') and not HELPERS.search(os.path.relpath(os.path.join(d, f), folder))
-            and not is_inno(os.path.join(d, f))]
+            and not kind(os.path.join(d, f))]
 
 
 def program_in(folder):

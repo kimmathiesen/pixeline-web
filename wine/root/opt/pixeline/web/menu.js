@@ -44,8 +44,13 @@ window.cdMenu = (() => {
     el('div', { className: 'bar' }, title), el('div', { className: 'body' }, sign, text), blocks, answer));
   wait.setAttribute('role', 'status');
   document.body.append(menu, wait);
-  // Selkies listens on the whole window; what is done in the menu is not for the game
-  for (const type of ['keydown', 'keyup', 'keypress']) for (const box of [menu, wait]) box.addEventListener(type, e => e.stopPropagation());
+  // Selkies listens on the whole window and keeps Enter for itself; what is done in the menu is not
+  // for the game. This script runs before Selkies, so this comes first.
+  for (const type of ['keydown', 'keyup', 'keypress']) window.addEventListener(type, e => {
+    if (!e.target.closest?.('#cd-menu, #cd-wait, #cd-ask')) return;
+    e.stopImmediatePropagation();
+    if (type === 'keydown' && e.key === 'Escape' && menu.contains(e.target)) open(null);
+  }, true);
 
   // `view` is the name of the series whose folder is open, one of these, or null
   const FIND = '?', RECENT = '!', LOVED = '*', PLAYERS = '&', SAVES = '%';
@@ -182,7 +187,6 @@ window.cdMenu = (() => {
     files.scrollTop = 0;
   };
   search.addEventListener('input', () => { draw(); files.scrollTop = 0; });
-  menu.addEventListener('keydown', e => e.key === 'Escape' && open(null));
 
   const show = () => {
     const busy = asked || ['installing', 'starting'].includes(state.state) && state;
@@ -229,11 +233,13 @@ window.cdMenu = (() => {
     // not while someone is writing a name
     if (redraw && !(view === PLAYERS && files.contains(document.activeElement) && document.activeElement.value)) {
       if (view === null && series.length && recent().length) view = RECENT;
+      if (view === RECENT && !drawn && !recent().length) view = null;
+      drawn = true;
       draw();
       redraw = false;
     }
   };
-  let next, redraw = false;
+  let next, redraw = false, drawn = false;
   const tick = async () => {
     clearTimeout(next);
     try { if (!document.hidden) await refresh(); } catch { /* offline for a moment */ }

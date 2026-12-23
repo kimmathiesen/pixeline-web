@@ -50,8 +50,6 @@ SPECIAL = {
     'byg-fly-med-mulle-meck': dict(
         exe='Levende/Mullefly/Fly.exe', keep=True, size='640x480', pointer=True, capped=True,
         install=installers.fly, program='MULLEMEC.EXE'),
-    # the disc has the program in six languages, but it only runs once its installer has been there
-    'rollercoaster-tycoon': dict(auto=True, size='640x480'),
 }
 # Discs that do not run under Wine yet (see TODO.md); kept out of the menu. Copy-protected ones are
 # left out by installers.protection().

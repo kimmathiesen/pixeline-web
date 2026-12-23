@@ -35,6 +35,15 @@ def header(head, name):
     return found[1] if found else b''
 
 
+def foreign(head):
+    """Is this from a page on another site? Browsers say in Origin which site a page is from, and let
+    any page open a WebSocket to any address, so without this one could watch and play the games.
+    A proxy that changes Host puts the page's own in X-Forwarded-Host."""
+    origin = header(head, b'Origin').strip().lower()
+    hosts = {header(head, name).strip().lower() for name in (b'Host', b'X-Forwarded-Host')} - {b''}
+    return bool(origin) and origin.partition(b'://')[2] not in hosts
+
+
 async def pump(reader, writer):
     while data := await reader.read(65536):
         writer.write(data)
@@ -47,6 +56,9 @@ async def serve(reader, writer):
     try:
         while True:
             head = await asyncio.wait_for(reader.readuntil(b'\r\n\r\n'), 75)
+            if foreign(head):
+                writer.write(answer(b'403 Forbidden'))
+                return await writer.drain()
             path = head.split(b' ', 2)[1].split(b'?')[0] if head.count(b' ') > 1 else b''
             if not path.startswith(b'/cd/'):
                 break

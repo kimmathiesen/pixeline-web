@@ -462,9 +462,8 @@ class Launcher:
             self.fit(size)
             if os.path.exists(WINSIZE):
                 os.remove(WINSIZE)
-            if size == SIZE and 'size' not in game:
-                self.start(env, 'winsize.exe', '/opt/pixeline', size)
-            self.wait_for([os.path.basename(exe)], None if covers.picture_file(game['slug']) else game['slug'])
+            self.wait_for([os.path.basename(exe)], None if covers.picture_file(game['slug']) else game['slug'],
+                          size == SIZE and 'size' not in game and (lambda: self.start(env, 'winsize.exe', '/opt/pixeline', SIZE)))
             subprocess.run(['wineserver', '-k'], env=env)
             if not os.path.exists(WINSIZE) or self.quit.is_set():
                 break
@@ -544,12 +543,14 @@ class Launcher:
         subprocess.Popen(['wine', 'explorer', '/desktop=pixeline,' + size, *words], cwd=cwd, env=env,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
-    def wait_for(self, names, slug=None):
+    def wait_for(self, names, slug=None, then=None):
         """Wine's desktop window outlives the program, so wait for the program processes
         themselves: until one has been seen and none is left for 5 s (or none at all once the player
         has asked to leave), or none showed up in 120 s,
-        or the game turned out to need a larger screen. With `slug`, take that game's cover picture meanwhile."""
-        started, seen, gone, tick, best = time.time(), False, 0, 0, 0
+        or the game turned out to need a larger screen. With `slug`, take that game's cover picture meanwhile.
+        `then` is called when the game has run for 5 s: two programs that start at the same time get in
+        each other's way in creating Wine's desktop."""
+        started, seen, gone, tick, best, alive = time.time(), False, 0, 0, 0, 0
         while True:
             running = any(game_running(n) for n in names)
             seen = seen or running
@@ -559,6 +560,10 @@ class Launcher:
             if (seen and gone >= (1 if self.quit.is_set() else 5)) or (not seen and time.time() - started > 120):
                 return
             tick += 1
+            alive = alive + 1 if running else 0
+            if then and alive == 5:
+                then()
+                then = None
             if slug and running and tick % 15 == 0 and tick <= 300:
                 best = covers.snapshot(slug, best)
             time.sleep(1)

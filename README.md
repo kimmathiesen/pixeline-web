@@ -5,7 +5,7 @@ Spillene kører med de originale Windows-programmer under Wine, og billede og ly
 
 Imaget indeholder **ingen spilfiler**. Du lægger dine egne ISO-filer i en mappe på Unraid, og containeren pakker
 dem ud. Originalerne bliver aldrig ændret. De fleste spil kræver ingen rettelser. Spil med særlige behov står i
-`SPECIAL` i `launcher.py`, og spil der endnu ikke virker, står i `HIDDEN` (se [TODO.md](TODO.md)).
+`SPECIAL` i `discs.py`, og spil der endnu ikke virker, står i `HIDDEN` (se [TODO.md](TODO.md)).
 
 - Image: `ghcr.io/kimmathiesen/pixeline-web-wine:latest`. GitHub Actions bygger det ved hvert push til `main`
   (`.github/workflows/build.yml`). Repoet og imaget har beholdt deres gamle navne.
@@ -49,12 +49,16 @@ dem ud. Originalerne bliver aldrig ændret. De fleste spil kræver ingen rettels
   Wine, installerede og gemte spil, billeder og certifikat ligger i `/mnt/user/appdata/pixeline-wine`. Enkelte spil
   gemmer dog i deres egen mappe under `spil`, så tag backup af begge. Appdata-mappen og imaget
   (`pixeline-web-wine`) har beholdt deres gamle navne.
+- **Hvert spil har sit eget Wine-miljø** i `/mnt/user/appdata/pixeline-wine/wine/<spil>`. Skal et spil begynde helt
+  forfra, så slet dets mappe dér, mens det ikke kører (spil, der gemmer under `spil`, beholder det gemte).
+- **Fra før 23-12-2026:** dengang delte alle spil ét miljø, `/mnt/user/appdata/pixeline-wine/.wine`. Første gang et spil
+  startes, får det selv sine filer og gemte spil med derfra. Den gamle mappe bliver kun læst. Den kan slettes, når alle
+  de spil, man har gemt noget i, har været startet én gang.
 - **Som app på iPad:** åbn siden i Safari, tryk på dele-knappen, og vælg **Føj til hjemmeskærm**. Så får den eget
   ikon og åbner i fuld skærm. Hold iPad'en på langs. Spil i 640×480 og 800×600 forstørres, så de fylder hele skærmen. Kræver et spil 1024×768,
   opdager CD-skuffen det første gang og starter det igen i den størrelse.
 - **Nye spil:** læg diskens fil i ISO-mappen, og genstart containeren. `.iso`, `.bin`, `.img` og `.mdf` kan bruges,
-  og filnavnet bliver titlen. Skriv helst `Serie - Titel.iso`: når der er flere end 12 spil, viser menuen en flise
-  pr. serie. Skal spillet installeres, sker det af sig selv ved første tryk (InstallShield, Inno Setup og
+  og filnavnet bliver titlen. Skriv helst `Serie - Titel.iso`, for menuen er delt op efter serie. Skal spillet installeres, sker det af sig selv ved første tryk (InstallShield, Inno Setup og
   Windows Installer). Vent bare; det tager fra et halvt til et par minutter.
 - **Kopibeskyttede diske** (SafeDisc, CD-Cops, StarForce, SecuROM) kan ikke starte fra en fil og bliver derfor udeladt af
   menuen. Mangler et spil, er det som regel derfor.
@@ -91,7 +95,20 @@ dem ud. Originalerne bliver aldrig ændret. De fleste spil kræver ingen rettels
 
 | Fil | Hvad |
 |---|---|
-| `wine/` | Dockerfile og spilmenuen (`launcher.py` med flere i `root/opt/pixeline/`) |
+| `wine/` | Dockerfile og spilmenuen (se tabellen nedenfor) |
 | `unraid/` | Unraid-template og ikon |
 | `.github/workflows/build.yml` | Bygger og publicerer imaget til ghcr.io |
 | `.gitea/workflows/build.yml` | Samme til en Gitea med Actions-runner (bruges ikke lige nu) |
+
+I `wine/root/opt/pixeline/`:
+
+| Fil | Hvad |
+|---|---|
+| `web/menu.js`, `menu.css` | Menuen: en webside oven på streamen |
+| `web/app.js` | Knapperne under spillet: Menu, tastatur og piletaster |
+| `front.py` | Svarer på porten (http og https) og sender `/cd/` til menuen og resten til Selkies |
+| `launcher.py` | Giver siden listen over spil, og starter og stopper dem |
+| `player.py` | Installerer og kører ét spil ad gangen. Tilstanden (menu, installerer, starter, spiller) står kun her |
+| `prefixes.py` | Et Wine-miljø pr. spil, og overflytning fra det gamle fælles miljø |
+| `discs.py`, `installers.py` | Pakker diske ud, finder spillet på dem, og særregler for enkelte spil |
+| `screen.py`, `pointer.py`, `covers.py` | Forstørrelse, musemarkør og billeder til menuen |

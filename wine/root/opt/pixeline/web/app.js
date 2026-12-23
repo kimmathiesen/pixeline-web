@@ -1,4 +1,4 @@
-// Makes the stream usable as an app on a tablet's home screen, where there is no browser bar:
+// Makes the stream (the game; the menu is in menu.js) usable as an app on a tablet's home screen, where there is no browser bar:
 // one small button that opens "Menu" (end the game), "Tastatur" (on-screen keyboard) and "Piletaster" (arrows and space).
 (() => {
   const css = `
@@ -7,6 +7,7 @@
     #cd-bar button, #cd-ask button { min-height: 48px; padding: 0 18px; border: 0; border-radius: 12px;
       font: inherit; color: #fff; background: #16393d; touch-action: manipulation; -webkit-user-select: none; }
     #cd-toggle { width: 44px; min-height: 44px !important; padding: 0 !important; opacity: .7; }
+    html:not(.cd-playing) :is(#cd-bar, .cd-keys) { display: none !important; }
     #cd-bar.open #cd-toggle { opacity: 1; }
     #cd-bar:not(.open) .item { display: none; }
     #cd-ask { position: fixed; inset: 0; z-index: 3001; display: flex; align-items: center;
@@ -45,11 +46,6 @@
 
   const send = (type, key, code, keyCode) => (document.getElementById('overlayInput') || window).dispatchEvent(
     new KeyboardEvent(type, { key, code, keyCode, which: keyCode, bubbles: true, cancelable: true }));
-  // The launcher watches for this key (see QUIT_KEY in launcher.py); no game uses it.
-  const quit = () => {
-    send('keydown', 'F20', 'F20', 131);
-    setTimeout(send, 400, 'keyup', 'F20', 'F20', 131);
-  };
   const ask = () => {
     close();
     const box = Object.assign(document.createElement('div'), { id: 'cd-ask' });
@@ -58,7 +54,7 @@
       '<div class="row"></div></div>';
     const done = () => box.remove();
     box.querySelector('.row').append(button('Bliv her', 'Bliv her', done, 'no'),
-      button('Til menuen', 'Til menuen', () => { done(); quit(); }, 'yes'));
+      button('Til menuen', 'Til menuen', () => { done(); cdMenu.stop(); }, 'yes'));
     document.body.append(box);
   };
 
@@ -104,16 +100,6 @@
     button('Piletaster', 'Vis eller skjul piletaster', arrows));
   document.body.append(bar);
   document.addEventListener('pointerdown', e => bar.contains(e.target) || close(), true);
-
-  // The launcher notes here how large the game's picture is, see screen.py.
-  setInterval(async () => {
-    if (document.hidden) return;
-    try {
-      const size = await (await fetch('cd-screen.txt', { cache: 'no-store' })).text();
-      const width = parseInt(size, 10);
-      if (width) document.documentElement.style.setProperty('--cd-zoom', 1024 / width);
-    } catch { /* offline for a moment */ }
-  }, 1000);
 
   // Selkies sends nothing when a finger lands and the whole click when it lifts. Some games ignore a
   // press on a button they have not seen the pointer on yet, so the pointer goes there at once.

@@ -1,4 +1,4 @@
-"""Makes a game fill the tablet. The stream is 1024x768, but the menu and most games use only the
+"""Makes a game fill the tablet. The stream is 1024x768, but most games use only the
 middle 800x600 of it; the page (web/app.js) shows just that part, enlarged. Many games even draw
 640x480 in the middle of 800x600 with a plain border around it. Watch that border, and tell the page
 to show still less while it is empty. Making the stream itself smaller does not work: Selkies does not
@@ -6,8 +6,6 @@ make it larger again before the player reconnects."""
 import ctypes, time
 
 FULL, SMALL = (800, 600), (640, 480)
-# read by the page once a second
-NOTE = '/usr/share/selkies/web/cd-screen.txt'
 
 x11 = ctypes.CDLL('libX11.so.6')
 x11.XOpenDisplay.restype = ctypes.c_void_p
@@ -26,15 +24,6 @@ class XImage(ctypes.Structure):
 
 x11.XGetImage.restype = ctypes.POINTER(XImage)
 x11.XFree.argtypes = [ctypes.c_void_p]
-
-
-def show(size):
-    """Tell the page how much of the middle of the screen to show."""
-    try:
-        with open(NOTE, 'w') as f:
-            f.write('%dx%d' % size)
-    except OSError as e:
-        print('skærmstørrelse:', e, flush=True)
 
 
 class Border:
@@ -72,15 +61,14 @@ class Border:
         x11.XCloseDisplay(self.display)
 
 
-def watch(running, screen):
-    """Until running() is false: keep the page informed of the size of the game's picture. `screen` is
+def watch(running, screen, show):
+    """Until running() is false: show(size) whenever the size of the game's picture changes. `screen` is
     the size of the game's own screen, as text."""
     screen = tuple(int(n) for n in screen.split('x'))
     if screen != FULL:
         show(screen)
         while running():
-            time.sleep(0.5)
-        show(FULL)
+            time.sleep(0.2)
         return
     border, shown, seen = Border(), FULL, 0
     if not border.display:
@@ -94,4 +82,3 @@ def watch(running, screen):
             show(size)
             shown, seen = size, 0
     border.close()
-    show(FULL)

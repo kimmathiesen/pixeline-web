@@ -1,0 +1,44 @@
+/* The menu: a page on top of the stream, see menu.js. */
+@font-face { font-family: Comfortaa; font-weight: 700; src: url(comfortaa.ttf); }
+#cd-menu { position: fixed; inset: 0; z-index: 2500; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain; background: #12383d; color: #fff6e3; -webkit-user-select: none; user-select: none;
+  font: 600 16px -apple-system, "Segoe UI", sans-serif; touch-action: pan-y; }
+#cd-menu[hidden], #cd-wait[hidden] { display: none; }
+#cd-menu header { position: sticky; top: 0; z-index: 1; background: #12383d; padding: 14px max(20px, env(safe-area-inset-left)) 10px;
+  box-shadow: 0 6px 10px -8px #000; }
+#cd-menu .top { display: flex; align-items: center; gap: 12px; }
+#cd-menu h1 { margin: 0; font: 700 30px Comfortaa, sans-serif; color: #ffd23f; flex: 1; white-space: nowrap; }
+#cd-menu input { width: min(260px, 40vw); min-height: 44px; box-sizing: border-box; padding: 0 16px; border: 0;
+  border-radius: 22px; font: 500 17px -apple-system, "Segoe UI", sans-serif; background: #fff6e3; color: #1b2b2e;
+  -webkit-user-select: text; user-select: text; -webkit-appearance: none; }
+#cd-menu nav { display: flex; gap: 8px; margin-top: 10px; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; }
+#cd-menu nav button { flex: none; min-height: 40px; padding: 0 16px; border: 0; border-radius: 20px; font: inherit;
+  color: #fff6e3; background: #1f525a; }
+#cd-menu .note { margin: 0; padding: 10px 20px 0; color: #ffd23f; }
+#cd-menu .note:empty { display: none; }
+#cd-menu .error { color: #fff; background: #c8102e; padding: 12px 20px; }
+#cd-menu section { padding: 6px max(20px, env(safe-area-inset-left)) 10px; }
+#cd-menu h2 { margin: 14px 0 12px; font: 700 21px Comfortaa, sans-serif; }
+#cd-menu .cards { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+#cd-menu .card { display: flex; flex-direction: column; padding: 0; border: 0; border-radius: 12px; overflow: hidden;
+  background: #fff6e3; color: #1b2b2e; font: 700 15px -apple-system, "Segoe UI", sans-serif; text-align: center;
+  touch-action: manipulation; }
+#cd-menu .card:active { background: #ffd23f; }
+#cd-menu .card:focus-visible, #cd-menu nav button:focus-visible { outline: 4px solid #ffd23f; outline-offset: 2px; }
+#cd-menu .card .picture { width: 100%; aspect-ratio: 180 / 118; background: #c8102e center / cover; display: grid; place-items: center; }
+#cd-menu .card .name { flex: 1; display: grid; place-items: center; padding: 8px; min-height: 40px; line-height: 1.2; text-wrap: balance; }
+.cd-disc { width: 84px; aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(#c8102e 0 13%, #ffd23f 14% 40%, transparent 41%), conic-gradient(#ebc9c9, #e9ebc9, #c9ebcb, #c9e6eb, #cfc9eb, #ebc9e4, #ebc9c9); }
+#cd-wait { position: fixed; inset: 0; z-index: 2600; display: grid; place-content: center; justify-items: center; gap: 18px;
+  background: #12383d; color: #fff6e3; text-align: center; font: 600 19px -apple-system, "Segoe UI", sans-serif; padding: 20px; }
+#cd-wait .cd-disc { width: 130px; animation: cd-spin 1.6s linear infinite;
+  background: radial-gradient(#12383d 0 13%, #ffd23f 14% 40%, transparent 41%), conic-gradient(#ebc9c9, #e9ebc9, #c9ebcb, #c9e6eb, #cfc9eb, #ebc9e4, #ebc9c9); }
+#cd-wait h2 { margin: 0; font: 700 28px Comfortaa, sans-serif; color: #ffd23f; }
+#cd-wait p { margin: 0; min-height: 1.4em; }
+#cd-wait button { min-height: 48px; padding: 0 24px; border: 0; border-radius: 24px; font: inherit; color: #fff6e3; background: #1f525a; }
+@keyframes cd-spin { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { #cd-wait .cd-disc { animation-duration: 8s; } }
+@media (max-width: 560px), (max-height: 420px) {
+  #cd-menu h1 { font-size: 23px; }
+  #cd-menu .cards { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
+}

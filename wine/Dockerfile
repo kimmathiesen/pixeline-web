@@ -13,7 +13,7 @@ FROM ghcr.io/linuxserver/baseimage-selkies:debiantrixie
 RUN dpkg --add-architecture i386 \
  && apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-      wine wine32:i386 wine64 xserver-xephyr p7zip-full unshield xdotool x11-utils python3-tk python3-pil python3-pil.imagetk \
+      wine wine32:i386 wine64 xserver-xephyr p7zip-full unshield xdotool x11-utils python3-tk python3-pil \
       fonts-liberation fonts-comfortaa \
       libgl1 libgl1-mesa-dri libgl1:i386 libgl1-mesa-dri:i386 \
  && rm -rf /var/lib/apt/lists/*
@@ -22,21 +22,23 @@ RUN dpkg --add-architecture i386 \
 COPY root/ /
 COPY --from=framecap /framecap.so /winsize.exe /opt/pixeline/
 RUN chmod +x /defaults/autostart /opt/pixeline/on-* /etc/s6-overlay/s6-rc.d/svc-front/run /custom-cont-init.d/* \
- && cp /opt/pixeline/web/app.js /usr/share/selkies/web/ \
+ && cp /opt/pixeline/web/*.js /opt/pixeline/web/*.css /usr/share/selkies/web/ \
+ && cp /usr/share/fonts/truetype/comfortaa/Comfortaa-Bold.ttf /usr/share/selkies/web/comfortaa.ttf \
  && cd /usr/share/selkies/web \
- && sed -i -e 's#</body>#<script src="app.js"></script></body>#' -e 's#<html lang="en">#<html lang="da">#' \
+ && sed -i -e 's#</head>#<link rel="stylesheet" href="menu.css"></head>#' -e 's#</body>#<script src="menu.js"></script><script src="app.js"></script></body>#' -e 's#<html lang="en">#<html lang="da">#' \
       -e 's#<title>Selkies</title>#<title>CD-skuffen</title><meta name="apple-mobile-web-app-title" content="CD-skuffen">#' \
       -e 's#content="black-translucent"#content="black"#' index.html \
- && grep -q 'app.js.*' index.html && grep -q '<title>CD-skuffen' index.html \
+ && grep -q 'menu.css.*app.js' index.html && grep -q '<title>CD-skuffen' index.html \
  && sed -i 's/\(this\.buttonMask&=-2,this\._sendMouseState()},\)10)/\1130)/' selkies-core.js \
  && grep -q '_sendMouseState()},130)' selkies-core.js
 
 # SCALING_DPI: a phone or tablet asks for 2 or 3 times 96, and the window manager then made the menu
 # three times too large, so that nothing but its background was on the screen.
-# CUSTOM_HTTPS_PORT: Selkies' own port; front.py answers on 3001 and sends http on to https.
+# front.py answers on 3001 and shares it between Selkies (3000) and the menu (3002).
+# CUSTOM_HTTPS_PORT: Selkies must have one, but it is not used.
 # Kiosk: a fixed 1024x768 screen with no Selkies controls, terminal or window menus. Closing
-# the page ends most games after a while, so the next visit starts at the game picker (see
-# on-disconnect).
+# the page ends most games after a while, so the next visit starts at the menu (see left() in
+# player.py).
 ENV TITLE=CD-skuffen \
     SELKIES_UI_ICON=/opt/pixeline/web/icon-512.png \
     SELKIES_MANUAL_WIDTH=1024 \

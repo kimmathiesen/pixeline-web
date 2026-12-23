@@ -2,13 +2,15 @@
 
 ## CD-skuffen (container cdskuffen, before 2026-12-22 pixeline-wine)
 
+- [x] Web menu and one Wine prefix per game, 2026-12-23. Tested in containers and in a desktop browser: the menu with all 53 games, search, phone size, playing Hulen i træet, Menu during a game and during an install, leaving and coming back; the installs of De alfabetiske lege, Den store legedag (on Unraid's shfs), Mulle Meck's boat and plane, Rummet; the restart on a larger screen (Hønsefødder); and De alfabetiske lege, Byg bil and Kong Gulerod with their files from the old shared prefix.
+- [ ] Not tested with the web menu: a real iPad or iPhone (sound after a tap on a card, touch scrolling, the keyboard), the end of Skumlesens hævn's install, and the first scenes of the other games.
 - [x] Code review 2026-12-23: Menu during an install started the half-installed game; one unreadable file kept the menu away; Menu before the game had appeared gave two minutes of black; an error at a game's start locked the menu; a full disk left a .tmp file; two games with the same short title broke their series; a program name with a capital Æ, Ø or Å was not recognised. Tested with stand-ins for the games, and the Menu button also with De alfabetiske lege under Wine (during its install, while it played, and right after a tap).
 
 - [x] iOS: "WebSocket disconnected" in a loop, because Safari refused the self-signed certificate for the stream. Works on an iPhone since 2026-12-22 with a certificate for the address (`custom-cont-init.d/50-certificate`); Mulle Meck was played there.
 - [ ] Still to check on iOS: sound, the keyboard button, and that the menu is back after closing the page.
 - [x] **På bedstemors loft**: does not hang; the intro is a task. The lever in front of the doorman must be tapped about 17 times with less than a second between taps, or the platform sinks again (Intro3.dxr, read with DirPlayer). Tested 2026-12-22 under Wine: the loft and the dragon game work, with sound.
 - [ ] **Huset i eventyrskoven**: showed "Script Error. Continue?" once in the village, after a visit to the kitchen. "Yes" closes it and the game goes on. The same click did not bring it back.
-- [ ] **I det Vilde Westen**: works as of 2026-12-22. "Not enough memory available for attempted operation" came from Windows' TEMP folder lying on Unraid's user share; it is now `/tmp/wine` inside the container (`prepare()` in launcher.py). The start menu came up without the message, 1 of 1 tries with the data on the share. Left: "Slut" had not quit the game after 13 s.
+- [ ] **I det Vilde Westen**: works as of 2026-12-22. "Not enough memory available for attempted operation" came from Windows' TEMP folder lying on Unraid's user share; it is now `/tmp/wine` inside the container (`TEMP` in prefixes.py). The start menu came up without the message, 1 of 1 tries with the data on the share. Left: "Slut" had not quit the game after 13 s.
 - [ ] **Lillebror**: clicking the "Afslut" door does not quit the game. Closing the page, or `wineserver -k`, still brings back the menu.
 
 ### New series, night of 2026-12-23
@@ -38,7 +40,7 @@ Each game was started from the menu in a test container and clicked through its 
 
 ## New games (added 2026-12-14)
 
-All four are in /mnt/user/isos/pixeline and extracted to /config/games. The three that do not work yet are in `HIDDEN` in launcher.py, so they stay out of the menu.
+All four are in /mnt/user/isos/pixeline and extracted to /config/games. The three that do not work yet are in `HIDDEN` in discs.py, so they stay out of the menu.
 
 - [x] **Skumlesens hævn** (Magnus & Myggen 3, own engine `mm3run.exe`): works from the menu as of 2026-12-14.
   - The first tap runs the original InstallShield installer. Wine reports Windows 98 to it, and the player clicks through it (untick DirectX 6.1). After that the game starts by itself.

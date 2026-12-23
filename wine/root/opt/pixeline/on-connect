@@ -1,3 +1,3 @@
 #!/bin/sh
-# Selkies runs this when a player comes (back): the game they left goes on.
-rm -f /tmp/player-left
+# Selkies runs this when a player comes (back): the game they left goes on, see left() in player.py.
+curl -s -m 5 -X POST http://127.0.0.1:3002/cd/came >/dev/null

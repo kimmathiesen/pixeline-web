@@ -110,3 +110,8 @@
   #cd-menu .clock { display: none; }
   #cd-menu .taskbar .person { max-width: 100px; }
 }
+/* a phone held upright has no room for the name of the game */
+@media (max-width: 560px) {
+  #cd-menu .waiting span { display: none; }
+  #cd-menu .taskbar:has(.waiting:not([hidden])) .start { font-size: 0; gap: 0; }
+}

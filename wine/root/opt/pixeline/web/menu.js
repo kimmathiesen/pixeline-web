@@ -197,7 +197,8 @@ window.cdMenu = (() => {
     wait.hidden = !busy && !(error && inMenu);
     document.documentElement.classList.toggle('cd-playing', !inMenu);
     waiting.hidden = state.state !== 'paused';
-    waiting.textContent = '\u25b6 Fortsæt ' + (state.title || '') + (state.who && state.who !== who ? ' (' + named(state.who) + ')' : '');
+    const what = ' ' + (state.title || '') + (state.who && state.who !== who ? ' (' + named(state.who) + ')' : '');
+    if (!waiting.hidden && waiting.lastChild?.textContent !== what) waiting.replaceChildren('\u25b6 Fortsæt', el('span', { textContent: what }));
     const failed = !busy && error;
     title.textContent = failed ? 'CD-skuffen' : busy ? busy.title : '';
     text.textContent = failed || (stopping ? 'Lukker …' : state.state === 'installing' ?

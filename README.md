@@ -64,8 +64,18 @@ dem ud. Originalerne bliver aldrig ændret. De fleste spil kræver ingen rettels
   menuen. Mangler et spil, er det som regel derfor.
 - **Tilbage til menuen:** brug helst spillets egen "Slut"-knap, for nogle spil gemmer kun der. Ellers tryk på knappen
   ☰ øverst til højre og **Menu**. Trykker du på Menu, mens et spil installeres, begynder installationen forfra næste gang.
-- **Pause:** låses iPad'en, eller lukkes siden, venter spillet i 10 minutter og fortsætter, hvor man slap. Derefter
-  lukkes det. Tiden kan ændres med variablen `LEAVE_SECONDS`. Mulle Meck og Mik Mekanik bliver ved med at køre.
+- **Pause:** **Menu** spørger, om spillet skal på pause eller lukkes. På pause står det helt stille og bruger ingen
+  processorkraft, og knappen **Fortsæt** nederst i menuen går tilbage til præcis samme sted. Der kan være ét spil på pause
+  ad gangen: startes et andet, lukkes det første. Låses iPad'en, eller lukkes siden, holder spillet selv pause efter 15
+  sekunder (`PAUSE_SECONDS`) og går i gang igen, når siden åbnes. Efter tre dage uden besøg lukkes det (`LEAVE_SECONDS`).
+  En pause overlever ikke, at containeren eller serveren genstarter. Brug derfor stadig spillets egen gem-funktion.
+- **Spillere:** knappen til højre i proceslinjen (**Alle**) skifter spiller og opretter nye. Hver spiller har sine egne
+  gemte spil, favoritter og senest spillede. Under **Alle** ligger det, der var gemt i forvejen. Navnene er ikke
+  beskyttet med kode. Fjernes en spiller, bliver kopierne af de gemte spil liggende i `appdata/pixeline-wine/saves/.slettet`.
+- **Gå tilbage til et tidligere gemt spil:** CD-skuffen tager en kopi af det, et spil har gemt, når det startes, sættes på
+  pause og lukkes. De seneste 20 kopier pr. spil og spiller gemmes. De findes under spiller-knappen → **Gemte spil …**.
+  Kopien rummer det, spillet selv har gemt, ikke et øjebliksbillede midt i en bane.
+- **Favoritter:** tryk på stjernen på et spils billede. **Senest spillet** og **Favoritter** ligger øverst i menuen.
 - **Billeder i menuen:** ligger i `/mnt/user/appdata/pixeline-wine/covers` som `<spil>.png` eller `.jpg`, hvor
   navnet er det samme som spillets mappe under `spil`. Et spil uden billede får selv et skærmbillede,
   første gang det spilles. Billederne er spillenes egen grafik og følger derfor ikke med imaget.
@@ -107,8 +117,9 @@ I `wine/root/opt/pixeline/`:
 | `web/menu.js`, `menu.css` | Menuen: en webside oven på streamen, lavet som et skrivebord fra 1998 |
 | `web/app.js` | Knapperne under spillet: Menu, tastatur og piletaster |
 | `front.py` | Svarer på porten (http og https) og sender `/cd/` til menuen og resten til Selkies |
-| `launcher.py` | Giver siden listen over spil, og starter og stopper dem |
-| `player.py` | Installerer og kører ét spil ad gangen. Tilstanden (menu, installerer, starter, spiller) står kun her |
-| `prefixes.py` | Et Wine-miljø pr. spil, og overflytning fra det gamle fælles miljø |
+| `launcher.py` | Giver siden listen over spil og spillere, og tager imod dens knapper |
+| `player.py` | Installerer og kører ét spil ad gangen. Tilstanden (menu, installerer, starter, spiller, pause) står kun her |
+| `prefixes.py` | Et Wine-miljø pr. spil og spiller, pause, og overflytning fra det gamle fælles miljø |
+| `players.py`, `saves.py` | Spillere, favoritter og senest spillede; kopier af gemte spil |
 | `discs.py`, `installers.py` | Pakker diske ud, finder spillet på dem, og særregler for enkelte spil |
 | `screen.py`, `pointer.py`, `covers.py` | Forstørrelse, musemarkør og billeder til menuen |

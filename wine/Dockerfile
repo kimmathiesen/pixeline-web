@@ -31,6 +31,8 @@ RUN chmod +x /defaults/autostart /opt/pixeline/on-* /custom-cont-init.d/* \
  && sed -i 's/\(this\.buttonMask&=-2,this\._sendMouseState()},\)10)/\1130)/' selkies-core.js \
  && grep -q '_sendMouseState()},130)' selkies-core.js
 
+# SCALING_DPI: a phone or tablet asks for 2 or 3 times 96, and the window manager then made the menu
+# three times too large, so that nothing but its background was on the screen.
 # Kiosk: a fixed 1024x768 screen with no Selkies controls, terminal or window menus. Closing
 # the page ends most games after a while, so the next visit starts at the game picker (see
 # on-disconnect).
@@ -40,6 +42,7 @@ ENV TITLE=CD-skuffen \
     SELKIES_MANUAL_HEIGHT=768 \
     SELKIES_MANUAL_RESOLUTION=true \
     SELKIES_ENABLE_RESIZE=false \
+    SELKIES_SCALING_DPI=96 \
     SELKIES_WEB_ROOT=/usr/share/selkies/web \
     SELKIES_UI_SHOW_SIDEBAR="false|locked" \
     SELKIES_ENABLE_CLIPBOARD="false|locked" \

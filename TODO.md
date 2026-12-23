@@ -2,6 +2,8 @@
 
 ## CD-skuffen (container cdskuffen, before 2026-12-22 pixeline-wine)
 
+- [x] The menu is a desktop from 1998, 2026-12-23: a folder for each series, one window, search in the taskbar.
+- [x] Hold da helt ferie went black after its intro in 7 of 10 starts on a busy server: winsize.exe was started on Wine's desktop just as the game changed its window. Now winsize.exe starts the game, so there is only one start; 0 of 10 since.
 - [x] Web menu and one Wine prefix per game, 2026-12-23. Tested in containers and in a desktop browser: the menu with all 53 games, search, phone size, playing Hulen i træet, Menu during a game and during an install, leaving and coming back; the installs of De alfabetiske lege, Den store legedag (on Unraid's shfs), Mulle Meck's boat and plane, Rummet; the restart on a larger screen (Hønsefødder); and De alfabetiske lege, Byg bil and Kong Gulerod with their files from the old shared prefix.
 - [ ] Not tested with the web menu: a real iPad or iPhone (sound after a tap on a card, touch scrolling, the keyboard), the end of Skumlesens hævn's install, and the first scenes of the other games.
 - [x] Code review 2026-12-23: Menu during an install started the half-installed game; one unreadable file kept the menu away; Menu before the game had appeared gave two minutes of black; an error at a game's start locked the menu; a full disk left a .tmp file; two games with the same short title broke their series; a program name with a capital Æ, Ø or Å was not recognised. Tested with stand-ins for the games, and the Menu button also with De alfabetiske lege under Wine (during its install, while it played, and right after a tap).

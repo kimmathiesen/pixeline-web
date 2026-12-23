@@ -58,7 +58,7 @@ dem ud. Originalerne bliver aldrig ændret. De fleste spil kræver ingen rettels
   ikon og åbner i fuld skærm. Hold iPad'en på langs. Spil i 640×480 og 800×600 forstørres, så de fylder hele skærmen. Kræver et spil 1024×768,
   opdager CD-skuffen det første gang og starter det igen i den størrelse.
 - **Nye spil:** læg diskens fil i ISO-mappen, og genstart containeren. `.iso`, `.bin`, `.img` og `.mdf` kan bruges,
-  og filnavnet bliver titlen. Skriv helst `Serie - Titel.iso`, for menuen er delt op efter serie. Skal spillet installeres, sker det af sig selv ved første tryk (InstallShield, Inno Setup og
+  og filnavnet bliver titlen. Skriv helst `Serie - Titel.iso`, for hver serie får sin egen mappe i menuen. Skal spillet installeres, sker det af sig selv ved første tryk (InstallShield, Inno Setup og
   Windows Installer). Vent bare; det tager fra et halvt til et par minutter.
 - **Kopibeskyttede diske** (SafeDisc, CD-Cops, StarForce, SecuROM) kan ikke starte fra en fil og bliver derfor udeladt af
   menuen. Mangler et spil, er det som regel derfor.
@@ -104,7 +104,7 @@ I `wine/root/opt/pixeline/`:
 
 | Fil | Hvad |
 |---|---|
-| `web/menu.js`, `menu.css` | Menuen: en webside oven på streamen |
+| `web/menu.js`, `menu.css` | Menuen: en webside oven på streamen, lavet som et skrivebord fra 1998 |
 | `web/app.js` | Knapperne under spillet: Menu, tastatur og piletaster |
 | `front.py` | Svarer på porten (http og https) og sender `/cd/` til menuen og resten til Selkies |
 | `launcher.py` | Giver siden listen over spil, og starter og stopper dem |

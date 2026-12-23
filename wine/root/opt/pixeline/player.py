@@ -13,6 +13,9 @@ class Stopped(Exception):
     """The player has asked for the menu."""
 
 
+WINSIZE = r'Z:\opt\pixeline\winsize.exe'  # starts the game and watches how large its window is
+
+
 def processes(names):
     """The processes of these programs: Wine shows the Windows exe name as argv[0]. (Wine's
     explorer.exe keeps the name among its own arguments, so match argv[0] only.)"""
@@ -138,16 +141,15 @@ class Player:
                 os.remove(winsize)
             self.tell(state='starting')
             self.display(size, depth)
-            self.start(os.path.basename(exe), os.path.dirname(exe), size,
+            probe = size == SIZE and 'size' not in game
+            self.start([*([WINSIZE] if probe else []), os.path.basename(exe)], os.path.dirname(exe), size,
                        **({'LD_PRELOAD': '/opt/pixeline/framecap.so'} if game.get('capped') else {}))
             if game.get('pointer') or game.get('auto'):
                 subprocess.Popen(['python3', '/opt/pixeline/pointer.py', *([] if game.get('pointer') else ['nudge'])],
                                  env=dict(os.environ, DISPLAY=':2'), stderr=subprocess.DEVNULL)
             self.fit(size)
-            probe = size == SIZE and 'size' not in game
             self.wait_for([os.path.basename(exe)], 'playing', winsize,
-                          None if covers.picture_file(game['slug']) else game['slug'],
-                          (lambda: self.start('winsize.exe', '/opt/pixeline', SIZE)) if probe else None)
+                          None if covers.picture_file(game['slug']) else game['slug'])
             self.check()
             if not os.path.exists(winsize):
                 return
@@ -266,14 +268,13 @@ class Player:
                          env=dict(prefixes.ENV, WINEPREFIX=self.prefix, DISPLAY=':2', **env),
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
-    def wait_for(self, names, state, winsize=None, slug=None, then=None):
+    def wait_for(self, names, state, winsize=None, slug=None):
         """Wine's desktop window outlives the program, so wait for the program processes
         themselves: until one has been seen and none is left for 5 s, or none showed up in 120 s (or
         there is none, once the player has asked to leave), or the game turned out to need a larger
         screen (`winsize` has come). Once one is seen, the page is told `state`. With `slug`, take that game's cover
-        picture meanwhile. `then` is called when the game has run for 5 s: two programs that start at the
-        same time get in each other's way in creating Wine's desktop."""
-        started, seen, gone, tick, best, alive = time.time(), False, 0, 0, 0, 0
+        picture meanwhile."""
+        started, seen, gone, tick, best = time.time(), False, 0, 0, 0
         while True:
             running = processes(names)
             if running and not seen:
@@ -287,10 +288,6 @@ class Player:
                     raise RuntimeError('programmet kom ikke i gang')
                 return
             tick += 1
-            alive = alive + 1 if running else 0
-            if then and alive == 5:
-                then()
-                then = None
             if slug and running and tick % 15 == 0 and tick <= 300:
                 best = covers.snapshot(slug, best)
             self.quit.wait(1) if not self.quit.is_set() else time.sleep(0.3)

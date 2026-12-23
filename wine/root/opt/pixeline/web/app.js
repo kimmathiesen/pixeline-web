@@ -4,28 +4,25 @@
   const css = `
     #cd-bar { position: fixed; top: 6px; right: 6px; z-index: 3000; display: flex; flex-direction: column;
       align-items: flex-end; gap: 8px; font: 600 17px -apple-system, "Segoe UI", sans-serif; }
-    #cd-bar button, #cd-ask button { min-height: 48px; padding: 0 18px; border: 0; border-radius: 12px;
-      font: inherit; color: #fff; background: #16393d; touch-action: manipulation; -webkit-user-select: none; }
+    #cd-bar button { min-height: 48px; padding: 0 18px; border: 0; border-radius: 0; font: 16px var(--cd-font); color: #000;
+      background: var(--cd-face); box-shadow: var(--cd-up); touch-action: manipulation; -webkit-user-select: none; }
     #cd-toggle { width: 44px; min-height: 44px !important; padding: 0 !important; opacity: .7; }
     html:not(.cd-playing) :is(#cd-bar, .cd-keys) { display: none !important; }
     #cd-bar.open #cd-toggle { opacity: 1; }
     #cd-bar:not(.open) .item { display: none; }
     #cd-ask { position: fixed; inset: 0; z-index: 3001; display: flex; align-items: center;
-      justify-content: center; background: rgba(0,0,0,.6); font: 18px -apple-system, "Segoe UI", sans-serif; }
-    #cd-ask > div { max-width: 420px; margin: 16px; padding: 24px; border-radius: 16px; background: #fff7e0;
-      color: #222; line-height: 1.4; }
-    #cd-ask h2 { margin: 0 0 8px; font-size: 22px; }
-    #cd-ask p { margin: 0 0 20px; }
-    #cd-ask .row { display: flex; gap: 12px; justify-content: flex-end; }
-    #cd-ask .no { background: #ddd3b5; color: #222; }
-    #cd-ask .yes { background: #c8102e; }
+      justify-content: center; background: rgba(0,0,0,.6); }
+    #cd-ask > div { width: min(440px, calc(100% - 32px)); }
+    #cd-ask p { margin: 0; padding: 22px 20px 4px; font-size: 18px; }
+    #cd-ask .row { display: flex; gap: 12px; justify-content: center; padding: 18px; }
+    #cd-ask .row button { min-width: 130px; min-height: 46px; padding: 0 16px; }
     .cd-keys { position: fixed; bottom: 10px; z-index: 2999; display: none; gap: 6px; opacity: .6; }
     .cd-pad .cd-keys { display: grid; }
     #cd-arrows { right: 10px; grid-template: "a u b" 60px "l d r" 60px / 60px 60px 60px; }
     #cd-space { left: 10px; grid-template: "s" 60px / 130px; }
-    .cd-keys button { border: 0; border-radius: 12px; color: #fff; background: #16393d; font: 26px sans-serif;
+    .cd-keys button { border: 0; border-radius: 0; color: #000; background: var(--cd-face); box-shadow: var(--cd-up); font: 26px sans-serif;
       touch-action: none; -webkit-user-select: none; user-select: none; }
-    .cd-keys button.down { background: #c8102e; }
+    .cd-keys button.down { box-shadow: var(--cd-down); }
     /* only the part in use, in the middle of the 1024x768 screen, enlarged; the rest is cut off */
     #videoStream, #videoCanvas, #overlayInput { transform: scale(var(--cd-zoom, 1.28));
       clip-path: inset(calc(50% - 50% / var(--cd-zoom, 1.28))); }
@@ -49,12 +46,12 @@
   const ask = () => {
     close();
     const box = Object.assign(document.createElement('div'), { id: 'cd-ask' });
-    box.innerHTML = '<div role="dialog" aria-modal="true"><h2>Tilbage til menuen?</h2>' +
+    box.innerHTML = '<div class="cd-window" role="dialog" aria-modal="true"><div class="bar">Tilbage til menuen?</div>' +
       '<p>Nogle spil gemmer kun, når de sluttes med deres egen STOP- eller Slut-knap.</p>' +
       '<div class="row"></div></div>';
     const done = () => box.remove();
-    box.querySelector('.row').append(button('Bliv her', 'Bliv her', done, 'no'),
-      button('Til menuen', 'Til menuen', () => { done(); cdMenu.stop(); }, 'yes'));
+    box.querySelector('.row').append(button('Bliv her', 'Bliv her', done, 'cd-raised'),
+      button('Til menuen', 'Til menuen', () => { done(); cdMenu.stop(); }, 'cd-raised'));
     document.body.append(box);
   };
 

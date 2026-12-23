@@ -8,7 +8,7 @@ cp /opt/pixeline/web/icon-512.png "$WEB/icon-512.png"
 cat > "$WEB/manifest.json" <<J
 {"id": "/", "name": "$TITLE", "short_name": "$TITLE", "lang": "da", "start_url": "./", "scope": "./",
  "display": "fullscreen", "display_override": ["fullscreen", "standalone"], "orientation": "landscape",
- "background_color": "#12383d", "theme_color": "#12383d",
+ "background_color": "#008080", "theme_color": "#008080",
  "icons": [{"src": "icon.png", "type": "image/png", "sizes": "180x180"},
            {"src": "icon-512.png", "type": "image/png", "sizes": "512x512", "purpose": "any maskable"}]}
 J

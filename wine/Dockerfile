@@ -14,7 +14,7 @@ RUN dpkg --add-architecture i386 \
  && apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
       wine wine32:i386 wine64 xserver-xephyr p7zip-full unshield xdotool x11-utils python3-tk python3-pil \
-      fonts-liberation fonts-comfortaa \
+      fonts-liberation \
       libgl1 libgl1-mesa-dri libgl1:i386 libgl1-mesa-dri:i386 \
  && rm -rf /var/lib/apt/lists/*
 
@@ -23,7 +23,6 @@ COPY root/ /
 COPY --from=framecap /framecap.so /winsize.exe /opt/pixeline/
 RUN chmod +x /defaults/autostart /opt/pixeline/on-* /etc/s6-overlay/s6-rc.d/svc-front/run /custom-cont-init.d/* \
  && cp /opt/pixeline/web/*.js /opt/pixeline/web/*.css /usr/share/selkies/web/ \
- && cp /usr/share/fonts/truetype/comfortaa/Comfortaa-Bold.ttf /usr/share/selkies/web/comfortaa.ttf \
  && cd /usr/share/selkies/web \
  && sed -i -e 's#</head>#<link rel="stylesheet" href="menu.css"></head>#' -e 's#</body>#<script src="menu.js"></script><script src="app.js"></script></body>#' -e 's#<html lang="en">#<html lang="da">#' \
       -e 's#<title>Selkies</title>#<title>CD-skuffen</title><meta name="apple-mobile-web-app-title" content="CD-skuffen">#' \

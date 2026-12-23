@@ -21,7 +21,7 @@ RUN dpkg --add-architecture i386 \
 # selkies-core.js: a tap is a click of 10 ms, which Magnus og Myggen's games do not notice; 130 ms works
 COPY root/ /
 COPY --from=framecap /framecap.so /winsize.exe /opt/pixeline/
-RUN chmod +x /defaults/autostart /opt/pixeline/on-* /custom-cont-init.d/* \
+RUN chmod +x /defaults/autostart /opt/pixeline/on-* /etc/s6-overlay/s6-rc.d/svc-front/run /custom-cont-init.d/* \
  && cp /opt/pixeline/web/app.js /usr/share/selkies/web/ \
  && cd /usr/share/selkies/web \
  && sed -i -e 's#</body>#<script src="app.js"></script></body>#' -e 's#<html lang="en">#<html lang="da">#' \
@@ -33,6 +33,7 @@ RUN chmod +x /defaults/autostart /opt/pixeline/on-* /custom-cont-init.d/* \
 
 # SCALING_DPI: a phone or tablet asks for 2 or 3 times 96, and the window manager then made the menu
 # three times too large, so that nothing but its background was on the screen.
+# CUSTOM_HTTPS_PORT: Selkies' own port; front.py answers on 3001 and sends http on to https.
 # Kiosk: a fixed 1024x768 screen with no Selkies controls, terminal or window menus. Closing
 # the page ends most games after a while, so the next visit starts at the game picker (see
 # on-disconnect).
@@ -43,6 +44,7 @@ ENV TITLE=CD-skuffen \
     SELKIES_MANUAL_RESOLUTION=true \
     SELKIES_ENABLE_RESIZE=false \
     SELKIES_SCALING_DPI=96 \
+    CUSTOM_HTTPS_PORT=3443 \
     SELKIES_WEB_ROOT=/usr/share/selkies/web \
     SELKIES_UI_SHOW_SIDEBAR="false|locked" \
     SELKIES_ENABLE_CLIPBOARD="false|locked" \

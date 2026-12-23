@@ -87,7 +87,8 @@ særlige behov står i `SPECIAL` i `launcher.py`, og spil der endnu ikke virker,
 
   Certifikatet gælder kun den adresse og holder godt to år. Bagefter laver containeren et nyt ved en
   genstart, og så skal trinnene gentages.
-- **Spil:** åbn `https://192.168.68.58:3091` og godkend certifikatet én gang. Lyden kræver https.
+- **Spil:** åbn `https://192.168.68.58:3091` og godkend certifikatet én gang. Lyden kræver https. Skrives adressen uden `https://`,
+  sender containeren selv videre til den rigtige.
   Første start pakker alle ISO'er ud til `/mnt/user/data/cdskuffen/spil`, hvilket tager et par minutter.
 - **Mapper:** ISO-filerne ligger i `/mnt/user/data/cdskuffen/iso` og de udpakkede spil i `/mnt/user/data/cdskuffen/spil`.
   Wine, installerede og gemte spil, billeder og certifikat ligger i `/mnt/user/appdata/pixeline-wine`. Enkelte spil

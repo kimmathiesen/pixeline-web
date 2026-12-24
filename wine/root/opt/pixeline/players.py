@@ -56,6 +56,7 @@ def remove(who):
     for prefix in glob.glob(os.path.join(prefixes.HOME, '*@' + who)):
         shutil.rmtree(prefix, ignore_errors=True)
     with saves.lock:
+        saves.forget(who)
         kept = os.path.join(saves.HOME, who)
         if os.path.isdir(kept):
             os.makedirs(os.path.join(saves.HOME, '.slettet'), exist_ok=True)

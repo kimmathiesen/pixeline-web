@@ -51,7 +51,7 @@ class Player:
         # paused (the menu is shown, and the game waits)
         self.state = dict(state='menu', slug=None, title=None, who='', error=None, size=SIZE)
         self.quit, self.away = threading.Event(), None  # away: since when no page is open
-        self.ice, self.frozen = threading.RLock(), False
+        self.ice, self.frozen, self.closing = threading.RLock(), False, False
         self.game = self.next = self.prefix = self.xephyr = self.fitting = None
         threading.Thread(target=self.watch_away, daemon=True).start()
 
@@ -88,7 +88,7 @@ class Player:
     def pause(self):
         """Show the menu, and let the game wait. False if there is none that can."""
         with self.ice:
-            if self.state['state'] != 'playing' or self.quit.is_set():
+            if self.state['state'] != 'playing' or self.quit.is_set() or self.closing:
                 return False
             self.freeze()
             self.tell(state='paused')
@@ -137,7 +137,7 @@ class Player:
 
     def freeze(self):
         """(with ice) A copy of the saved games is taken too: the container may stop before the game does."""
-        if self.prefix and not self.frozen:
+        if self.prefix and not self.frozen and not self.closing:
             prefixes.freeze(self.prefix)
             self.frozen = True
             threading.Thread(target=self.copy_saves, args=(self.game, self.state['who'], self.prefix), daemon=True).start()
@@ -178,6 +178,8 @@ class Player:
             error = 'Spillet kunne ikke installeres.' if self.state['state'] == 'installing' else 'Spillet kunne ikke startes.'
         finally:
             try:
+                with self.ice:
+                    self.closing = True  # a wineserver that is frozen now would never end
                 self.kill()
                 self.close_display()
                 if self.prefix:
@@ -187,7 +189,7 @@ class Player:
                 elif self.prefix == home:
                     self.copy_saves(game, who, home)
             finally:
-                self.prefix, self.frozen = None, False
+                self.prefix, self.frozen, self.closing = None, False, False
         return None if self.quit.is_set() else error
 
     def kill(self):

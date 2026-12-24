@@ -3,6 +3,7 @@
 ## CD-skuffen (container cdskuffen, before 2026-12-22 pixeline-wine)
 
 - [x] Pause, copies of saved games, a player for each child, last played and favourites, 2026-12-23. Tested in a container and in a desktop browser (tablet and phone size): 0 % CPU on pause, going on, going back to every copy, separate saves. Not on a real iPad.
+- [x] Files a game had saved in its disc's folder before it got a prefix of its own were lost when a named player was the first to start it, 2026-12-24. Now they are copied first. Tested with Silke - Hønsefødder and its real files.
 - [x] All 53 games started from the new menu and left again, 2026-12-23: 52 showed a picture; Skumlesens hævn opened its installer as intended.
 - [ ] A name typed with the on-screen keyboard of a real iPad: Enter in the menu was swallowed by Selkies, fixed 2026-12-23 and tested with a desktop keyboard only.
 - [ ] **RollerCoaster Tycoon** (European original, 1.08.183): installs by itself and shows its title park, but every park closes at once. The program looks at the short name of a folder on the disc, takes our unpacked disc for a copy and quits (hidden check, not in `installers.protection()`). Not worked around. The DRM-free Deluxe edition from GOG has not been tried.

@@ -1,5 +1,6 @@
 """The players: each has their own saved games, favourites and last played games. Which one plays is
-chosen on each tablet. There is always one without a name (id ''), who has the games from before."""
+chosen on each tablet. There is always one with id '', who has the games from before: "Alle", or the name
+that 'standard' gives in the file."""
 import glob, json, os, re, shutil, threading, time
 import discs, prefixes, saves
 
@@ -36,7 +37,8 @@ def add(name):
     name = re.sub(r'[\x00-\x1f\x7f]', '', ' '.join(str(name).split()))[:LENGTH].strip()
 
     def edit(data):
-        if not name or len(data['players']) >= MOST or any(p['name'].lower() == name.lower() for p in data['players']):
+        if not name or len(data['players']) >= MOST or name.lower() in [
+                (data.get('standard') or 'Alle').lower(), *(p['name'].lower() for p in data['players'])]:
             return None
         base = discs.slugify(name) or 'spiller'
         taken = {p['id'] for p in data['players']}

@@ -70,7 +70,8 @@ dem ud. Originalerne bliver aldrig ændret. De fleste spil kræver ingen rettels
   sekunder (`PAUSE_SECONDS`) og går i gang igen, når siden åbnes. Efter tre dage uden besøg lukkes det (`LEAVE_SECONDS`).
   En pause overlever ikke, at containeren eller serveren genstarter. Brug derfor stadig spillets egen gem-funktion.
 - **Spillere:** knappen til højre i proceslinjen (**Alle**) skifter spiller og opretter nye. Hver spiller har sine egne
-  gemte spil, favoritter og senest spillede. Under **Alle** ligger det, der var gemt i forvejen. Navnene er ikke
+  gemte spil, favoritter og senest spillede. Under **Alle** ligger det, der var gemt i forvejen. Skal den
+  hedde noget andet end Alle, så skriv `"standard": "Navn"` i `appdata/pixeline-wine/spillere.json`. Navnene er ikke
   beskyttet med kode. Fjernes en spiller, bliver kopierne af de gemte spil liggende i `appdata/pixeline-wine/saves/.slettet`.
 - **Gå tilbage til et tidligere gemt spil:** CD-skuffen tager en kopi af det, et spil har gemt, når det startes, sættes på
   pause og lukkes. De seneste 20 kopier pr. spil og spiller gemmes. De findes under spiller-knappen → **Gemte spil …**.

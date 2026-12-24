@@ -57,7 +57,7 @@ window.cdMenu = (() => {
   let who = recall('cd-player') || '', people = { players: [], played: {}, favourites: {}, version: -1 }, copies = {}, copiesOf = null;
   let view = recall('cd-folder'), series = [], version = -1, state = { state: 'menu' }, asked = null, error = null, stopping = false;
   const byTime = times => Object.keys(times).sort((a, b) => times[b] - times[a]);
-  const named = id => (people.players.find(p => p.id === id) || { name: 'Alle' }).name;
+  const named = id => (people.players.find(p => p.id === id) || { name: people.standard || 'Alle' }).name;
   const mine = slugs => slugs.map(slug => series.flatMap(s => s.games).find(g => g.slug === slug)).filter(Boolean);
   const recent = () => mine(byTime(people.played[who] || {})).slice(0, 12);
   const loved = () => mine(people.favourites[who] || []);
@@ -96,7 +96,7 @@ window.cdMenu = (() => {
   const choose = id => { who = id; remember('cd-player', id); draw(); };
   const line = (...parts) => el('div', { className: 'line' }, ...parts);
   const drawPlayers = () => {
-    const rows = [{ id: '', name: 'Alle' }, ...people.players].map(p => {
+    const rows = [{ id: '', name: named('') }, ...people.players].map(p => {
       const b = raised(p.name, () => { choose(p.id); open(RECENT); }, 'name');
       b.setAttribute('aria-pressed', p.id === who);
       return line(b, ...(p.id ? [cross('Fjern ' + p.name, () => ask('Fjern ' + p.name + '?',
@@ -119,7 +119,7 @@ window.cdMenu = (() => {
       await refresh();
       choose(id);
     } }, name, raised('Ny spiller', null));
-    return [el('p', { textContent: 'Hver spiller har sine egne gemte spil og favoritter. Under Alle ligger spillene fra før.' }),
+    return [el('p', { textContent: 'Hver spiller har sine egne gemte spil og favoritter. Under ' + named('') + ' ligger spillene fra før.' }),
       ...rows, add, line(raised('Gemte spil …', () => open(SAVES)))];
   };
   const when = t => new Date(t * 1000).toLocaleString('da-DK', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });

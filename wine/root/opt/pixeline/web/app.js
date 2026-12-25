@@ -115,4 +115,26 @@
   };
   document.addEventListener('pointerdown', awake, true);
   document.addEventListener('visibilitychange', awake);
+
+  // Selkies stops only the picture when the page is hidden. An iPad then played on in the background, and
+  // the sound kept the page alive, so the server never saw anybody leave and the game was not frozen.
+  // This file runs before selkies-core.js (a module), which makes its AudioContext later.
+  const sounds = new Set();
+  let away = document.hidden;
+  const Sound = window.AudioContext;
+  if (Sound) window.AudioContext = class extends Sound {
+    constructor(...options) {
+      super(...options);
+      sounds.add(this);
+      if (away) this.suspend().catch(() => {});
+    }
+    resume() { return away ? Promise.resolve() : super.resume(); } // Selkies resumes it with every packet
+    close() { sounds.delete(this); return super.close(); }
+  };
+  const quiet = () => { away = true; sounds.forEach(s => s.suspend().catch(() => {})); };
+  const loud = () => { away = false; sounds.forEach(s => s.resume().catch(() => {})); }; // if refused, Selkies tries again at the next tap
+  const seen = () => document.hidden ? quiet() : loud();
+  document.addEventListener('visibilitychange', seen);
+  window.addEventListener('pagehide', quiet);
+  window.addEventListener('pageshow', seen);
 })();
